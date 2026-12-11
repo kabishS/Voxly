@@ -1,0 +1,457 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voxly — Voice-First AI Customer Support Platform</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#047857',
+        'on-success': '#FFFFFF',
+        'success-container': '#D1FAE5',
+        'on-success-container': '#065F46',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#92400E',
+        'info': '#1D4ED8',
+        'on-info': '#FFFFFF',
+        'info-container': '#DBEAFE',
+        'on-info-container': '#1E40AF',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#4D5B94',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#DCE1FF',
+        'light-on-secondary-container': '#1D2C63',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A73400',
+        'light-on-tertiary-container': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF8FF',
+        'light-on-background': '#1A1B23',
+        'light-surface': '#FAF8FF',
+        'light-surface-dim': '#D9D9E5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F3F2FE',
+        'light-surface-container': '#EDEDF9',
+        'light-surface-container-high': '#E8E7F3',
+        'light-surface-container-highest': '#E2E1ED',
+        'light-on-surface': '#1A1B23',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#2E3039',
+        'light-inverse-on-surface': '#F0F0FB',
+        'light-inverse-primary': '#B7C4FF',
+        'dark-primary': '#B7C4FF',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#B7C4FF',
+        'dark-on-secondary': '#1D2C63',
+        'dark-secondary-container': '#35437B',
+        'dark-on-secondary-container': '#DCE1FF',
+        'dark-tertiary': '#FFB59C',
+        'dark-on-tertiary': '#5C1900',
+        'dark-tertiary-container': '#A73400',
+        'dark-on-tertiary-container': '#FFFFFF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#11131B',
+        'dark-on-background': '#E2E1ED',
+        'dark-surface': '#11131B',
+        'dark-surface-dim': '#11131B',
+        'dark-surface-bright': '#373942',
+        'dark-surface-container-lowest': '#0C0E16',
+        'dark-surface-container-low': '#1A1B23',
+        'dark-surface-container': '#1E1F27',
+        'dark-surface-container-high': '#282932',
+        'dark-surface-container-highest': '#33343D',
+        'dark-on-surface': '#E2E1ED',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C4C5D7',
+        'dark-outline': '#8E90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E2E1ED',
+        'dark-inverse-on-surface': '#2E3039',
+        'dark-inverse-primary': '#2151DA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '10px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['34px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:wght@600;700;800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    @keyframes voiceBar {
+      0%, 100% { transform: scaleY(0.35); opacity: 0.7; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+    .voice-wave-bar {
+      transform-origin: center;
+      animation: voiceBar 1.2s ease-in-out infinite;
+    }
+    .voice-wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .voice-wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .voice-wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .voice-wave-bar:nth-child(5) { animation-delay: 0.2s; }
+    @media (prefers-reduced-motion: reduce) {
+      .voice-wave-bar { animation: none; transform: scaleY(0.7); }
+    }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] flex flex-col bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Site Navigation -->
+    <header class="h-16 bg-light-surface-container-lowest border-b border-light-outline-variant/60 sticky top-0 z-20">
+      <div class="max-w-7xl mx-auto h-full px-gutter-md lg:px-gutter-xl flex items-center justify-between gap-gutter-md">
+        <a href="#top" class="flex items-center gap-gutter-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-md">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-primary text-light-on-primary shadow-sm">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="3" y="9" width="2.5" height="6" rx="1.25" fill="currentColor"></rect>
+              <rect x="7.5" y="5" width="2.5" height="14" rx="1.25" fill="currentColor"></rect>
+              <rect x="12" y="3" width="2.5" height="18" rx="1.25" fill="currentColor"></rect>
+              <rect x="16.5" y="7" width="2.5" height="10" rx="1.25" fill="currentColor"></rect>
+              <rect x="21" y="10" width="2" height="4" rx="1" fill="currentColor"></rect>
+            </svg>
+          </span>
+          <span class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Voxly</span>
+        </a>
+
+        <nav aria-label="Marketing navigation" class="hidden md:flex items-center gap-gutter-lg">
+          <a href="#workflow" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">How it works</span>
+          </a>
+          <a href="#features" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Voice engine</span>
+          </a>
+          <a href="#pricing" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Pricing</span>
+          </a>
+          <a href="#docs" class="font-label text-label-lg text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Embed docs</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <a href="#signin" class="hidden sm:inline-flex items-center justify-center px-gutter-md py-2 rounded-md text-light-primary hover:bg-light-secondary-container/40 transition-colors duration-state-change">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Sign in</span>
+          </a>
+          <a href="#signup" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-2 rounded-md bg-light-primary text-light-on-primary shadow-sm hover:bg-light-primary-container transition-colors duration-state-change">
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Start free trial</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Hero Section -->
+    <main class="flex-1">
+      <section class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-xl py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+        <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
+          <span class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-info-container text-on-info-container">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">graphic_eq</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md">Sub-450ms neural voice support</span>
+          </span>
+
+          <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-light-on-surface text-balance" data-design-text-token="display-lg">
+            Turn your PDFs into a live AI voice support agent
+          </h1>
+
+          <p class="font-body text-body-lg text-light-on-surface-variant text-pretty max-w-prose" data-design-text-token="body-lg">
+            Upload your product manuals, pricing sheets, and FAQ PDFs. Voxly indexes every page and deploys a human-sounding voice assistant onto your website in two minutes.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-gutter-md">
+            <a href="#signup" class="inline-flex items-center justify-center gap-gutter-sm px-6 py-3 rounded-md bg-light-primary text-light-on-primary shadow-sm hover:bg-light-primary-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Create voice agent</span>
+            </a>
+            <button id="demo-call-btn" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-6 py-3 rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">play_circle</span>
+              <span id="demo-call-label" class="font-label text-label-lg" data-design-text-token="label-lg">Hear live sample</span>
+            </button>
+          </div>
+
+          <div class="pt-gutter-sm flex flex-wrap items-center gap-gutter-lg text-light-on-surface-variant">
+            <span class="inline-flex items-center gap-1.5 font-body text-body-sm" data-design-text-token="body-sm">
+              <span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check_circle</span>
+              14-day free trial
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-body text-body-sm" data-design-text-token="body-sm">
+              <span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check_circle</span>
+              One-line HTML embed
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-body text-body-sm" data-design-text-token="body-sm">
+              <span class="material-symbols-outlined text-[16px] text-success" aria-hidden="true">check_circle</span>
+              29 languages supported
+            </span>
+          </div>
+        </div>
+
+        <!-- Interactive Voice Widget Preview Card -->
+        <div class="lg:col-span-6">
+          <div class="bg-light-surface-container-lowest border border-light-outline-variant/60 rounded-xl p-gutter-lg shadow-[0_12px_36px_-4px_rgba(0,55,176,0.08)] flex flex-col gap-gutter-lg">
+            <header class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant/50">
+              <div class="flex items-center gap-3">
+                <div class="inline-flex items-center justify-center gap-1 w-11 h-11 rounded-md bg-light-primary text-light-on-primary px-2 shrink-0" aria-hidden="true">
+                  <span class="w-1 h-5 rounded-full bg-light-on-primary voice-wave-bar"></span>
+                  <span class="w-1 h-7 rounded-full bg-light-on-primary voice-wave-bar"></span>
+                  <span class="w-1 h-6 rounded-full bg-light-on-primary voice-wave-bar"></span>
+                  <span class="w-1 h-7 rounded-full bg-light-on-primary voice-wave-bar"></span>
+                  <span class="w-1 h-4 rounded-full bg-light-on-primary voice-wave-bar"></span>
+                </div>
+                <div class="flex flex-col">
+                  <span class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Aria • Acme Cloud Support</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Speaking from Product_Pricing_2026.pdf</span>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-container text-on-success-container">
+                <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+                <span class="font-label text-label-md" data-design-text-token="label-md">Live</span>
+              </span>
+            </header>
+
+            <!-- Live Transcript Preview -->
+            <div class="flex flex-col gap-3">
+              <div class="self-end max-w-[85%] rounded-lg bg-light-surface-container-low px-4 py-3">
+                <p class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">
+                  &#34;Does the Pro plan include SOC 2 audit logs and custom voice cloning?&#34;
+                </p>
+              </div>
+              <div class="self-start max-w-[88%] rounded-lg bg-light-primary text-light-on-primary px-4 py-3 flex flex-col gap-2">
+                <p class="font-body text-body-md" data-design-text-token="body-md">
+                  &#34;Yes—Pro includes full SOC 2 Type II audit logs and up to 3 custom brand voices. Would you like me to walk through annual billing?&#34;
+                </p>
+                <div class="flex items-center justify-between gap-4 pt-1 border-t border-light-on-primary/20">
+                  <span class="font-mono text-mono-sm opacity-90" data-design-text-token="mono-sm">Source: Enterprise_SLA.pdf • p.4</span>
+                  <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">390ms</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Simulated Voice Controls -->
+            <footer class="pt-gutter-sm flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-2 text-light-on-surface-variant">
+                <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">lock</span>
+                <span class="font-body text-body-sm" data-design-text-token="body-sm">Grounded strictly in your uploaded PDFs</span>
+              </div>
+              <span class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">94.2% resolved</span>
+            </footer>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3-Step Pipeline Section -->
+      <section id="workflow" class="bg-light-surface-container-lowest border-y border-light-outline-variant/60 py-16">
+        <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-xl flex flex-col gap-gutter-xl">
+          <div class="max-w-2xl flex flex-col gap-gutter-sm">
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">From PDF documentation to live website voice support</h2>
+            <p class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">No complex flowcharts or brittle decision trees. Upload your business documents and go live.</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+            <article class="h-full bg-light-surface border border-light-outline-variant/60 rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+              <span class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-secondary-container text-light-primary">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">upload_file</span>
+              </span>
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Upload PDFs &amp; FAQs</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Drop product catalogs, return policies, and help guides. Voxly chunks and indexes them automatically.</p>
+            </article>
+
+            <article class="h-full bg-light-surface border border-light-outline-variant/60 rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+              <span class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-secondary-container text-light-primary">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">tune</span>
+              </span>
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Customize voice &amp; tone</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Select a natural neural voice, tune speaking speed, set barge-in sensitivity, and brand your floating orb.</p>
+            </article>
+
+            <article class="h-full bg-light-surface border border-light-outline-variant/60 rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+              <span class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-secondary-container text-light-primary">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">code</span>
+              </span>
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Paste one HTML snippet</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Copy your generated script tag into Webflow, Shopify, React, or WordPress and answer callers 24/7.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pricing Preview -->
+      <section id="pricing" class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-xl py-16 flex flex-col gap-gutter-xl">
+        <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Predictable voice-minute pricing</h2>
+            <p class="font-body text-body-lg text-light-on-surface-variant" data-design-text-token="body-lg">Start free with 100 voice minutes, then scale as call volume grows.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant/60 rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-sm">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Starter</h3>
+              <p class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">$49<span class="font-body text-body-md text-light-on-surface-variant"> / mo</span></p>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">1,000 voice minutes, 1 AI agent, up to 10 PDF documents.</p>
+            </div>
+            <a href="#signup" class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded-md border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change">
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Start Starter trial</span>
+            </a>
+          </article>
+
+          <article class="h-full bg-light-surface-container-lowest border-2 border-light-primary rounded-lg p-gutter-lg shadow-[0_8px_28px_-4px_rgba(0,55,176,0.1)] flex flex-col justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Pro</h3>
+                <span class="px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-md" data-design-text-token="label-md">Most popular</span>
+              </div>
+              <p class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">$149<span class="font-body text-body-md text-light-on-surface-variant"> / mo</span></p>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">5,000 voice minutes, 5 AI agents, unlimited PDFs, custom widget branding.</p>
+            </div>
+            <a href="#signup" class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change">
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Start Pro trial</span>
+            </a>
+          </article>
+
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant/60 rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-sm">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Enterprise</h3>
+              <p class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Custom</p>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Dedicated low-latency cluster, SIP trunking, SOC 2 &amp; HIPAA compliance.</p>
+            </div>
+            <a href="#contact" class="inline-flex items-center justify-center px-gutter-md py-2.5 rounded-md border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change">
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Contact sales</span>
+            </a>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-light-surface-container-lowest border-t border-light-outline-variant/60 py-8">
+      <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-xl flex flex-wrap items-center justify-between gap-gutter-md">
+        <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">© 2026 Voxly Inc. Voice-first AI customer support.</span>
+        <div class="flex items-center gap-gutter-lg">
+          <a href="#privacy" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="body-sm">Privacy</a>
+          <a href="#terms" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="body-sm">Terms</a>
+          <a href="#status" class="font-body text-body-sm text-light-on-surface-variant hover:text-light-on-surface" data-design-text-token="body-sm">System status</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    var toast = document.createElement('div');
+    toast.className = 'hidden fixed bottom-6 right-6 z-50 px-4 py-3 rounded-lg bg-light-inverse-surface text-light-inverse-on-surface shadow-lg font-label text-label-md';
+    document.body.appendChild(toast);
+    var toastTimer;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() { toast.classList.add('hidden'); }, 2400);
+    }
+
+    var demoBtn = document.getElementById('demo-call-btn');
+    var demoLabel = document.getElementById('demo-call-label');
+    if (demoBtn && demoLabel) {
+      var playing = false;
+      demoBtn.addEventListener('click', function() {
+        playing = !playing;
+        demoLabel.textContent = playing ? 'Playing Aria sample...' : 'Hear live sample';
+        showToast(playing ? 'Playing live voice sample: Aria (390ms latency)' : 'Sample paused');
+      });
+    }
+
+    document.querySelectorAll('a[href^="#"]').forEach(function(link) {
+      link.addEventListener('click', function(e) {
+        var href = link.getAttribute('href');
+        if (href === '#signup' || href === '#signin' || href === '#contact') {
+          e.preventDefault();
+          showToast(link.textContent.trim() + ' — ready on Sign Up & Sign In');
+        }
+      });
+    });
+  </script>
+
+
+</body></html>
