@@ -1,0 +1,5 @@
+Voxly Version Report
+Current Version: v0.01 | Previous Version: v0.00
+Update Rule: Increase the version by 0.01 for every successful GitHub push (v0.01, v0.02, v0.03...).
+Changes in This Version: [Summarize what changed from the previous version; mention files or modules updated.]
+New Additions / Fixes: [List newly added features, improvements, and bug fixes; write "None" if there are no additions or fixes.]

@@ -1,0 +1,777 @@
+VOXLY – AI VOICE SUPPORT PLATFORM FULL PROJECT REPORT
+============================================================
+
+Project Name: Voxly Project Category: Multi-tenant SaaS / AI Voice
+Customer Support Document Type: Product and Technical Project Report
+Version: 1.0 Prepared: December 2026
+
+1. EXECUTIVE SUMMARY
+
+Voxly is a voice-first AI customer support platform designed for
+businesses that want to provide automated spoken assistance through
+their websites. Instead of relying on a conventional text chatbot, Voxly
+enables a business to create a dedicated AI Voice Agent using its own
+business information.
+
+A business registers on Voxly, creates a Voice Agent, and uploads PDF
+documents containing information such as frequently asked questions,
+products, services, pricing, policies, delivery details, and operating
+hours. Voxly processes the documents and builds a business-specific
+Knowledge Base. The platform then provides an Embed Widget code snippet.
+The business’s developer adds this snippet to the business website. A
+voice assistant button appears on that website, allowing visitors to ask
+questions using their microphone and receive spoken answers generated
+from the relevant business Knowledge Base.
+
+Voxly is intended to operate as a commercial, multi-tenant SaaS product.
+Each business has its own account, agents, documents, configuration,
+usage information, and conversations. Data belonging to one business
+must remain isolated from other businesses.
+
+2. PRODUCT VISION
+
+Vision: Make it straightforward for businesses to provide
+always-available, voice-based customer support using their own
+information, without having to build and maintain an AI voice system
+themselves.
+
+Core value proposition: - Businesses can create a Voice Agent using
+their existing PDF information. - A website developer can install the
+assistant using a small embed snippet. - Website visitors can ask
+questions naturally by voice. - The AI responds with spoken answers
+grounded in the business’s Knowledge Base. - Business owners can manage
+their agents and knowledge from one dashboard.
+
+Product terminology: - Voice Agent: The business-specific AI
+assistant. - Knowledge Base: The business information uploaded and
+processed by Voxly. - Embed Widget: The website component installed
+using the generated code snippet. - Resolution Rate: The proportion of
+eligible support calls handled by the AI without human handoff.
+
+3. PROBLEM STATEMENT
+
+Businesses receive repeated customer questions about products, services,
+prices, opening hours, bookings, delivery, returns, and policies.
+Answering every question manually can consume staff time and may delay
+customer support.
+
+Traditional text chat widgets require visitors to type their questions
+and read responses. Some visitors may prefer speaking, particularly when
+browsing on a mobile device or when they need a quick answer.
+
+Businesses may also find it difficult to build a custom voice assistant,
+connect speech services, process business documents, and deploy the
+result on their websites.
+
+Voxly addresses this problem by providing a managed platform that
+converts business documents into a website-embedded AI Voice Agent.
+
+4. PROJECT OBJECTIVES
+
+Primary objectives: 1. Provide business registration and account
+management. 2. Allow each business to create and manage one or more
+Voice Agents. 3. Accept business PDF documents as Knowledge Base
+sources. 4. Extract, process, and index relevant PDF content. 5. Use a
+language model to generate answers grounded in the relevant business
+information. 6. Support speech input and spoken AI responses. 7.
+Generate a unique Embed Widget snippet for each Voice Agent. 8. Allow
+the widget to be installed on third-party business websites. 9. Provide
+a dashboard for managing documents, agents, configuration, and usage.
+10. Protect business data through authentication, authorization, and
+tenant isolation.
+
+Secondary objectives: - Provide voice persona, language, greeting, and
+behavior settings. - Display operational status and processing
+progress. - Record useful usage telemetry and conversation outcomes. -
+Support subscription plans and usage limits as the commercial product
+develops.
+
+5. TARGET USERS AND USE CASES
+
+Primary users: - Small and medium-sized businesses. - Restaurants and
+food ordering businesses. - E-commerce stores. - Hotels and hospitality
+businesses. - Service providers. - SaaS companies and online
+businesses. - Website developers who install customer support widgets.
+
+Main user roles:
+
+A. Platform Administrator Manages the overall Voxly service, platform
+configuration, operational monitoring, subscription administration, and
+abuse or support cases.
+
+B. Business Owner Creates an account, configures the business, uploads
+Knowledge Base documents, creates Voice Agents, manages settings, and
+views usage.
+
+C. Website Developer Copies the Embed Widget snippet and installs it on
+the business website. The developer may not need access to the
+business’s private account data.
+
+D. Website Visitor Uses the installed Voice Agent to ask questions and
+hear spoken answers. A visitor should not need a Voxly account for basic
+public website support.
+
+Example use cases:
+
+Restaurant: A visitor asks, “What vegetarian meals do you have?” The
+Voice Agent searches the restaurant’s Knowledge Base and speaks an
+answer based on the uploaded menu and FAQ documents.
+
+E-commerce: A visitor asks about delivery times or a return policy. The
+Voice Agent uses the store’s uploaded information to answer.
+
+Hotel: A visitor asks about check-in times, room facilities, or
+available services. The Voice Agent responds using the hotel’s Knowledge
+Base.
+
+These are illustrative use cases. Actual answer accuracy depends on the
+quality, freshness, and coverage of the business’s uploaded information.
+
+6. END-TO-END PRODUCT WORKFLOW
+
+1.  Business registration: The business owner creates a Voxly account
+    and signs in.
+
+2.  Business setup: The owner enters business details and creates a
+    Voice Agent.
+
+3.  PDF upload: The owner uploads PDF files containing FAQs, product
+    details, services, policies, and other approved business
+    information.
+
+4.  Document processing: Voxly validates the files, extracts text,
+    cleans and divides the content into manageable sections, and
+    prepares it for retrieval. The dashboard displays processing or
+    indexing status.
+
+5.  Knowledge Base creation: The processed content is associated with
+    the correct business and Voice Agent. The system makes relevant
+    sections available to the AI answering process.
+
+6.  Voice Agent configuration: The owner configures the agent’s name,
+    greeting, language, voice, and other supported behavior settings.
+
+7.  Embed Widget generation: Voxly creates a unique widget identifier
+    and provides a JavaScript or HTML embed snippet.
+
+8.  Website integration: The business developer adds the snippet to the
+    website’s HTML. The widget loads the correct public agent
+    configuration.
+
+9.  Visitor interaction: A visitor opens the voice widget, grants
+    microphone permission, and speaks a question.
+
+10. Speech recognition: The voice input is converted into text by the
+    selected Speech-to-Text service.
+
+11. AI retrieval and answer generation: Voxly identifies relevant
+    Knowledge Base content and passes the relevant context and visitor
+    question to the language model. The system instructs the model to
+    answer from the available business information and to acknowledge
+    when the answer is not available.
+
+12. Spoken response: The generated answer is converted into speech by
+    the selected Text-to-Speech service and played through the website
+    widget.
+
+13. Usage and monitoring: Voxly records permitted operational
+    information such as request status, duration, latency, errors, and
+    usage totals. Business owners can review available metrics in the
+    dashboard.
+
+14. FUNCTIONAL REQUIREMENTS
+
+7.1 Account and business management - Business registration, login,
+logout, and password recovery. - Authenticated account and business
+profile management. - Business-specific data ownership. - Role-based
+permissions where required. - Secure session or token management.
+
+7.2 Voice Agent management - Create, view, edit, pause, and delete Voice
+Agents. - Assign a Knowledge Base to an agent. - Configure agent name,
+greeting, language, and voice where supported. - Test the Voice Agent
+from the dashboard before publishing. - Display agent status, such as
+active, paused, or setup required.
+
+7.3 Knowledge Base and PDF management - Upload supported PDF files. -
+Validate file type and size. - Extract text from PDFs. - Detect empty,
+scanned, corrupted, or unsupported documents. - Divide extracted text
+into sections or chunks. - Index content for retrieval. - Display
+processing status and errors. - List, replace, and delete documents. -
+Reprocess documents after an update. - Keep each document associated
+with the correct business and agent.
+
+A future extension may add OCR for scanned PDFs, website crawling, FAQs
+entered manually, and other document formats. These should be treated as
+extensions rather than assumed existing capabilities.
+
+7.4 AI question answering - Accept recognized visitor questions. -
+Retrieve relevant Knowledge Base sections. - Generate a concise,
+relevant answer using the configured language model. - Avoid inventing
+unsupported prices, policies, product details, or commitments. - Provide
+a clear fallback when the Knowledge Base does not contain the answer. -
+Handle service failures and timeouts gracefully.
+
+7.5 Voice interaction - Request microphone permission only when
+needed. - Capture visitor speech. - Convert speech to text. - Send the
+question to the AI answering service. - Convert the answer to speech. -
+Play the spoken response. - Show clear states such as idle, listening,
+processing, speaking, and error. - Allow the visitor to stop playback or
+end the interaction. - Provide a useful fallback if microphone access or
+a speech service is unavailable.
+
+7.6 Embed Widget - Generate a unique public widget identifier for each
+published Voice Agent. - Provide a copyable embed snippet. - Load the
+widget from the Voxly service. - Retrieve only the public configuration
+required by the widget. - Connect the widget to the correct Voice
+Agent. - Support common desktop and mobile website layouts. - Handle
+unavailable, paused, or invalid agents gracefully.
+
+7.7 Dashboard and analytics - Display total voice interactions and usage
+for a selected period. - Display agent status and Knowledge Base
+status. - Display processing failures and widget errors. - Display
+latency and resolution metrics when they can be measured reliably. -
+Show recent activity and conversation outcomes subject to privacy
+settings. - Provide date filters and agent filters where appropriate.
+
+7.8 Subscription and billing readiness - Prepare account and usage
+structures for subscription plans. - Support configurable limits for
+voice usage, agents, and storage. - Display usage against plan limits. -
+Prevent unexpected overuse through server-side enforcement. - Integrate
+a payment provider only after pricing, tax, refund, and billing
+requirements are decided.
+
+8. NON-FUNCTIONAL REQUIREMENTS
+
+Security: - Enforce authentication for private dashboard APIs. - Enforce
+business-level authorization on every private resource. - Keep tenant
+data isolated. - Store API keys and secrets on the server, never in
+public widget code. - Validate and sanitize user inputs. - Restrict PDF
+file size and type. - Apply rate limits to public voice endpoints. - Use
+HTTPS for deployed services. - Avoid exposing private document text
+through public widget endpoints. - Define retention and deletion rules
+for uploaded documents and conversation data.
+
+Performance: - Keep the widget lightweight. - Avoid loading large
+dashboard resources on customer websites. - Track speech recognition,
+retrieval, model response, and speech synthesis latency separately. -
+Use asynchronous document processing for larger files. - Cache only
+safe, tenant-scoped data. - Set timeouts and retry policies for external
+services.
+
+Reliability: - Show meaningful processing and connection states. -
+Handle unavailable AI or speech providers. - Avoid duplicate processing
+where possible. - Log server-side errors without exposing secrets or
+private content. - Provide health checks and operational monitoring.
+
+Usability and accessibility: - Responsive dashboard and widget. - Clear
+labels and instructions. - Keyboard-accessible controls where
+practical. - Visible microphone and listening states. - Respect
+reduced-motion preferences. - Provide text fallback or captions where
+appropriate.
+
+Scalability: - Separate dashboard, API, document processing, AI
+retrieval, and widget responsibilities. - Use background jobs for
+document processing. - Keep provider integrations replaceable. - Design
+tenant-scoped storage and database access. - Monitor resource
+consumption and external API limits.
+
+9. PROPOSED TECHNICAL ARCHITECTURE
+
+The following is a proposed implementation architecture based on the
+product concept. The supplied design-system file specifies the interface
+direction and terminology, but it does not prescribe every backend
+technology or provider.
+
+Frontend: - HTML, CSS, and JavaScript, or a framework selected by the
+development team. - Business dashboard. - Voice Agent configuration
+screens. - Knowledge Base upload and status screens. - Embed code
+screen. - Public website voice widget.
+
+Backend: - Node.js. - Express.js. - REST API endpoints. - Authentication
+and authorization middleware. - Tenant-scoped business and agent
+services. - Document upload and processing orchestration. - AI and
+speech provider adapters.
+
+Database: - MongoDB for users, businesses, agents, document metadata,
+widget configuration, usage records, and conversation metadata. - A
+vector search solution or vector database for semantic retrieval,
+selected based on deployment and scale requirements. - File/object
+storage for uploaded PDF files. Avoid treating the application database
+as the default storage location for large files.
+
+AI: - Groq API may be used as the language-model provider, subject to
+model availability, rate limits, terms, and production suitability. -
+Retrieval-Augmented Generation (RAG) should be used so answers are based
+on relevant Knowledge Base content. - The model should receive only the
+relevant retrieved context rather than relying on an entire PDF being
+included in every request.
+
+Speech services: - Speech-to-Text provider for converting visitor speech
+into text. - Text-to-Speech provider for generating spoken answers. -
+Provider selection should consider supported languages, voice quality,
+latency, pricing, usage limits, and commercial licensing. - Browser
+speech capabilities may be used for a prototype, but production support
+should be tested across target browsers and devices.
+
+Deployment: - Deploy the dashboard, backend API, widget assets, and
+document-processing workers using infrastructure appropriate to their
+runtime needs. - Store configuration and secrets in environment
+variables or a managed secrets service. - Use a managed database and
+object storage for production. - Configure monitoring, backups, and
+deployment environments.
+
+10. HIGH-LEVEL SYSTEM ARCHITECTURE
+
+Business Owner | v Voxly Web Dashboard | v Backend API (Node.js /
+Express) | +—— Authentication and Tenant Authorization | +—— Business
+and Voice Agent Management | +—— PDF Upload and Document Processing | |
+| v | Text Extraction / Chunking | | | v | Embedding and Knowledge Index
+| +—— Embed Widget Configuration | +—— Usage and Analytics | v MongoDB +
+File/Object Storage + Retrieval Index
+
+Business Website | v Voxly Embed Widget | v Microphone / Speech-to-Text
+| v Voxly Voice API | v Knowledge Base Retrieval | v LLM Answer
+Generation (e.g. Groq) | v Text-to-Speech | v Spoken Answer to Website
+Visitor
+
+11. PROPOSED DATA MODEL
+
+The following entities are a starting point. Exact fields and indexes
+should be finalized during implementation.
+
+User: - userId - name - email - passwordHash or identity-provider
+reference - accountStatus - createdAt - updatedAt
+
+Business: - businessId - ownerUserId - businessName - businessCategory -
+websiteUrl - timezone - subscriptionPlan - createdAt - updatedAt
+
+VoiceAgent: - agentId - businessId - agentName - greeting - language -
+voiceConfiguration - knowledgeBaseReferences - publicWidgetId - status -
+createdAt - updatedAt
+
+KnowledgeDocument: - documentId - businessId - agentId -
+originalFileName - storageKey - fileSize - processingStatus -
+extractedTextReference - indexingStatus - errorCode - uploadedAt -
+processedAt
+
+KnowledgeChunk: - chunkId - businessId - agentId - documentId - text -
+embeddingReference - metadata
+
+WidgetConfiguration: - widgetId - agentId - publicConfiguration -
+allowedDomains - widgetStatus - createdAt - updatedAt
+
+Conversation: - conversationId - businessId - agentId -
+sessionReference - startedAt - endedAt - outcome - retentionStatus
+
+UsageRecord: - usageId - businessId - agentId - usageType - quantity -
+duration - timestamp - providerMetadata
+
+Sensitive information, audio recordings, and transcripts should not be
+collected or retained by default unless there is a clear product
+requirement, user notice, lawful basis, and appropriate security
+controls.
+
+12. API DESIGN – INITIAL PROPOSAL
+
+The following routes are illustrative starting points. Request and
+response schemas, validation, authentication, and error formats must be
+defined before implementation.
+
+Authentication: - POST /api/auth/register - POST /api/auth/login - POST
+/api/auth/logout - GET /api/auth/me
+
+Business: - GET /api/business - PATCH /api/business
+
+Voice Agents: - POST /api/agents - GET /api/agents - GET
+/api/agents/:agentId - PATCH /api/agents/:agentId - DELETE
+/api/agents/:agentId - POST /api/agents/:agentId/test
+
+Knowledge Base: - POST /api/agents/:agentId/documents - GET
+/api/agents/:agentId/documents - GET /api/documents/:documentId/status -
+DELETE /api/documents/:documentId - POST
+/api/documents/:documentId/reprocess
+
+Widget: - POST /api/agents/:agentId/widget - GET
+/api/public/widget/:publicWidgetId - POST
+/api/public/widget/:publicWidgetId/session
+
+Voice: - POST /api/public/voice/:publicWidgetId/transcribe - POST
+/api/public/voice/:publicWidgetId/answer - POST
+/api/public/voice/:publicWidgetId/synthesize
+
+Analytics: - GET /api/analytics/overview - GET /api/analytics/usage -
+GET /api/analytics/agents/:agentId
+
+Public endpoints must expose only the minimum information needed by the
+visitor widget. Private endpoints must enforce business ownership and
+permissions.
+
+13. USER INTERFACE AND DESIGN SYSTEM
+
+The supplied file, “voxly_design_system.md”, defines the visual and
+interaction direction for Voxly. The implementation should follow it
+consistently.
+
+Design direction: - Corporate / Modern SaaS. - Voice-first customer
+support. - Clean, precise, approachable interface. - Generous
+whitespace. - Geometric headlines and clear UI typography. - Soft 16px
+card radii. - Hairline slate borders. - Subtle blue-tinted shadows. -
+Strong focus on voice telemetry rather than generic text-chat styling.
+
+Color system: - Primary cobalt: #0037B0. - Primary container: #1D4ED8. -
+Background: #FAF8FF. - Main text: #1A1B23. - White surfaces: #FFFFFF. -
+Cool surface tiers: #F3F2FE, #EDEDF9, #E8E7F3. - Success: #047857. -
+Warning: #B45309. - Information: #1D4ED8. - Error: #BA1A1A. - The design
+system also defines a dark theme with background #11131B and
+corresponding dark surface and text tokens.
+
+Typography: - Mulish for display headings, page headlines, and KPI
+numerals. - Instrument Sans for interface text, labels, and body copy. -
+Source Code Pro for latency metrics, model identifiers, and HTML embed
+snippets. - Use tabular numerals for metrics, percentages, and
+timestamps.
+
+Layout: - Desktop left sidebar: 240px. - Sticky top header: 64px. - Main
+workspace maximum width: 1440px. - Responsive sidebar drawer on tablet
+and mobile. - 8px spacing base, with 4px half-steps. - Page margin:
+24px. - Section spacing: 48px.
+
+Shapes and elevation: - Main cards and modals: 16px radius. - Buttons,
+inputs, and navigation items: 10px radius. - Badges and status pills:
+fully rounded. - Low-contrast borders and subtle blue-tinted shadows. -
+Nested controls use tonal surface layers instead of extra shadows.
+
+Motion: - Short state changes: 120ms ease-out. - Surface entry: 240ms
+with smooth deceleration. - Surface exit: 150ms. - Waveform animation
+should use transform and opacity and respect reduced-motion preferences.
+
+Content terminology: - Use “Voice Agent”, not “chatbot”. - Use
+“Knowledge Base” for uploaded and processed business information. - Use
+“Embed Widget” for the website snippet and widget. - Use “Resolution
+Rate” for AI-handled calls without human handoff. - Use sentence case
+for headings, navigation, table headers, and buttons. - Use action
+labels such as “Upload PDF”, “Test voice call”, “Copy embed code”, and
+“Pause agent”. - Use operational, confident language and avoid
+exaggerated marketing phrases.
+
+Suggested dashboard navigation: - Overview - Voice Agents - Knowledge
+Base - Embed Widget - Analytics - Settings - Billing (when implemented)
+
+Suggested overview metrics: - Voice call volume. - Resolution Rate. -
+Average response latency. - Active Voice Agents. - Knowledge Base
+indexing status. - Recent activity and system alerts.
+
+Suggested Voice Agent states: - Active. - Paused. - Setup required. -
+Error or disconnected.
+
+Suggested Knowledge Base states: - Uploaded. - Processing. - Indexing. -
+Indexed. - Failed.
+
+14. FOUR-MEMBER DEVELOPMENT ORGANIZATION
+
+The project can be developed by four vibe coders working in parallel.
+Each member should own a defined module and use a separate Git branch.
+All members must agree on API contracts, shared data structures, and
+integration boundaries before implementation.
+
+Member 1 – Frontend and Business Dashboard: - Landing page and public
+product pages. - Registration and login screens. - Business dashboard
+and navigation. - Voice Agent management screens. - PDF upload interface
+and processing status. - Embed code display and setup instructions. -
+Responsive layouts based on the Voxly design system.
+
+Member 2 – Backend, Database, and Platform Core: - Node.js and Express
+application. - MongoDB schemas and indexes. - Authentication and
+authorization. - Business and tenant management. - Voice Agent CRUD
+APIs. - PDF upload orchestration and metadata. - Widget configuration
+and public API. - Server-side secrets and environment configuration.
+
+Member 3 – AI and Knowledge Base: - PDF text extraction and cleanup. -
+Chunking and metadata strategy. - Embedding generation and vector
+indexing. - Retrieval of relevant Knowledge Base content. - Groq
+integration or selected model-provider adapter. - Grounded answer
+generation and fallback behavior. - Retrieval and answer-quality
+evaluation.
+
+Member 4 – Voice Experience and Embed Widget: - Website widget
+interface. - Microphone permissions and audio capture. - Speech-to-Text
+integration. - Voice interaction states and waveform. - Text-to-Speech
+playback. - Embed snippet and widget loader. - Cross-browser and mobile
+widget testing. - Integration with Member 3’s answer API and Member 2’s
+public widget APIs.
+
+Integration responsibilities: - Member 2 should coordinate API contracts
+and integration. - Member 1 and Member 4 must agree on widget and
+dashboard design boundaries. - Member 3 and Member 4 must agree on the
+question/answer interface and audio flow. - Every member must document
+setup instructions and environment variables. - Changes should be merged
+through pull requests after review.
+
+Suggested Git workflow: 1. Keep a protected main branch. 2. Create
+feature branches such as feature/dashboard, feature/backend,
+feature/knowledge-base, and feature/voice-widget. 3. Commit small,
+focused changes. 4. Open pull requests. 5. Run tests and review changes.
+6. Merge only after integration checks pass. 7. Avoid simultaneous edits
+to shared files.
+
+15. PROPOSED PROJECT DIRECTORY STRUCTURE
+
+voxly/ | |– client/ | |– dashboard/ | | |– pages/ | | |– components/ | |
+|– styles/ | | |– scripts/ | | | |– widget/ | |– src/ | |– styles/ | |–
+assets/ | |– loader.js | |– server/ | |– src/ | | |– config/ | | |–
+middleware/ | | |– routes/ | | |– controllers/ | | |– services/ | | |–
+models/ | | |– validators/ | | |– utils/ | | |– app.js | | |– server.js
+| |– workers/ | |– document-processing/ | |– shared/ | |– api-contracts/
+| |– constants/ | |– tests/ | |– unit/ | |– integration/ | |– widget/ |
+|– docs/ | |– architecture.md | |– api-contracts.md | |– deployment.md |
+|– security.md | |– .env.example |– .gitignore |– README.md
+
+This is a suggested structure. The team may adjust it to the selected
+frontend framework, hosting platform, and deployment architecture. Do
+not commit real environment files or secrets.
+
+16. SECURITY, PRIVACY, AND TRUST
+
+Security is essential because Voxly processes business documents and
+visitor voice interactions.
+
+Required controls: - Hash passwords using a suitable password-hashing
+algorithm or use a trusted identity provider. - Enforce authorization on
+every business-specific API. - Scope all document and agent retrieval by
+business and agent identifiers. - Use unpredictable public widget
+identifiers, while treating them as identifiers rather than
+authentication secrets. - Restrict widget origins using configurable
+allowed-domain controls where feasible. - Apply upload validation,
+file-size limits, malware scanning where available, and safe document
+processing. - Protect against prompt injection contained in uploaded
+documents. Treat document content as untrusted reference data, not
+system instructions. - Keep model and speech provider keys on the
+server. - Apply rate limits, quotas, and abuse monitoring. - Encrypt
+traffic in transit and use suitable encryption at rest. - Define how
+long logs, transcripts, and audio data are retained. - Provide deletion
+workflows for businesses and their documents. - Give clear notice when
+visitors are interacting with an AI voice assistant and when microphone
+access is requested. - Review applicable privacy, data protection,
+consumer, and telecom rules for the markets in which Voxly operates.
+
+Do not claim legal compliance until the relevant policies, technical
+controls, contracts, and operational procedures have been reviewed.
+
+17. TESTING AND QUALITY ASSURANCE
+
+Functional testing: - Register and log in as a business. - Create and
+update a Voice Agent. - Upload valid PDFs. - Reject unsupported or
+invalid files. - Verify document extraction and indexing. - Ask
+questions whose answers are explicitly present in the PDF. - Ask
+questions whose answers are absent and verify safe fallback behavior. -
+Verify spoken input and spoken output. - Copy and install the Embed
+Widget on a test website. - Verify that each widget loads the correct
+agent.
+
+Multi-tenant testing: - Create two independent business accounts. -
+Upload different documents to each account. - Verify that one business
+cannot access the other business’s agents, files, conversations, or
+analytics. - Verify that public widget identifiers map only to their
+intended public agent configuration.
+
+Security testing: - Test unauthorized API access. - Test cross-tenant
+resource identifiers. - Test oversized and malformed uploads. - Test
+rate limiting and abuse scenarios. - Verify that secrets are not present
+in browser code or public responses. - Test prompt injection and
+malicious instructions embedded in uploaded documents.
+
+Voice and compatibility testing: - Test microphone permission granted
+and denied. - Test quiet and noisy environments. - Test supported
+browsers and mobile devices. - Test speech recognition failures. - Test
+interrupted playback and repeated questions. - Measure end-to-end
+response latency. - Test language and voice support for the intended
+customer markets.
+
+Performance testing: - Test concurrent widget sessions. - Test large
+document processing. - Monitor database, storage, and provider usage. -
+Verify timeout and retry behavior. - Check widget loading impact on host
+websites.
+
+18. DEPLOYMENT AND OPERATIONS
+
+Recommended environments: - Development: local development with test
+accounts and test documents. - Staging: production-like environment for
+integration and acceptance testing. - Production: secured live service
+for business customers.
+
+Deployment checklist: - Configure production environment variables and
+secrets. - Provision the database and file/object storage. - Configure
+HTTPS and domain names. - Deploy dashboard and backend services. -
+Deploy the widget loader and static assets. - Configure background
+document-processing workers. - Set up logs, metrics, alerts, and health
+checks. - Configure database backups and recovery procedures. - Verify
+provider limits and billing controls. - Run end-to-end tests on the
+deployed system. - Document rollback and incident-response procedures.
+
+Hosting decisions should account for long-running audio connections,
+background jobs, file processing, and provider callbacks. A serverless
+platform may be suitable for some APIs but may not be suitable for every
+persistent or long-running workload without additional services.
+
+19. BUSINESS MODEL AND PRICING READINESS
+
+Voxly is intended as a subscription-based SaaS platform. A possible plan
+structure is:
+
+Free: - Limited number of Voice Agents. - Small Knowledge Base storage
+allowance. - Limited monthly voice usage. - Basic dashboard and widget.
+
+Starter: - Higher voice usage allowance. - More documents and agents. -
+Custom voice settings where supported. - Basic usage analytics.
+
+Business: - Higher usage and storage limits. - Multiple agents and
+business locations. - Advanced analytics. - Priority support. -
+Additional team access.
+
+Enterprise: - Custom usage limits. - Advanced access controls. - Custom
+integrations. - Dedicated support and contractual requirements.
+
+These are proposed packaging concepts, not finalized prices or confirmed
+service entitlements. Pricing should be calculated using actual speech,
+language-model, storage, bandwidth, support, and payment-processing
+costs. Usage limits should be enforced by the backend.
+
+20. RISKS AND MITIGATION
+
+Risk: Incorrect AI answers. Mitigation: Use retrieval-grounded answers,
+clear source constraints, confidence or relevance checks, and fallback
+responses.
+
+Risk: Poor or incomplete PDFs. Mitigation: Validate extracted text, show
+processing errors, allow document replacement, and provide a way to test
+the agent.
+
+Risk: High speech and model costs. Mitigation: Track usage, set quotas,
+apply rate limits, optimize audio duration, and select providers based
+on measured cost and quality.
+
+Risk: Slow voice responses. Mitigation: Measure each stage
+independently, use efficient retrieval, stream where supported, and
+choose providers with suitable latency.
+
+Risk: Cross-business data exposure. Mitigation: Enforce tenant scoping
+at the service and database layers and test isolation continuously.
+
+Risk: Widget conflicts with customer websites. Mitigation: Isolate
+widget styles and scripts, minimize global CSS changes, and test against
+common website environments.
+
+Risk: Browser speech compatibility. Mitigation: Test target browsers and
+devices, provide graceful fallbacks, and avoid depending on a single
+browser-only feature for all production users.
+
+Risk: External provider outage or limit. Mitigation: Use timeouts, clear
+error states, provider monitoring, and a documented fallback or recovery
+process.
+
+21. DEVELOPMENT ROADMAP
+
+Phase 1 – Product foundation: - Confirm product requirements and user
+roles. - Finalize architecture and API contracts. - Establish
+repository, branches, coding standards, and environments. - Implement
+registration, login, business setup, and dashboard shell.
+
+Phase 2 – Knowledge Base: - Implement secure PDF upload. - Extract and
+clean PDF text. - Add chunking and retrieval indexing. - Display
+processing status and document management.
+
+Phase 3 – AI answering: - Integrate the selected language model. -
+Implement retrieval-grounded question answering. - Add
+unsupported-question fallback. - Build a test interface for business
+owners.
+
+Phase 4 – Voice experience: - Integrate Speech-to-Text. - Integrate
+Text-to-Speech. - Build microphone, listening, processing, and speaking
+states. - Connect the voice experience to the AI answer service.
+
+Phase 5 – Embed Widget: - Generate unique widget identifiers. - Build
+the script loader and website widget. - Add public configuration and
+origin controls. - Test installation on independent sample websites.
+
+Phase 6 – SaaS operations: - Implement usage accounting and limits. -
+Add analytics and operational monitoring. - Add subscription and billing
+integration after pricing decisions. - Complete security, privacy, and
+performance reviews.
+
+Phase 7 – Launch readiness: - Run user acceptance testing. - Fix
+critical defects. - Prepare onboarding documentation. - Deploy
+production infrastructure. - Monitor service quality and customer
+feedback.
+
+22. SUCCESS METRICS
+
+Product and operational metrics may include: - Number of registered
+businesses. - Number of active Voice Agents. - Number of successfully
+indexed Knowledge Bases. - Number of website widget installations. -
+Number of voice interactions. - Percentage of interactions completed
+without human handoff (Resolution Rate). - Average end-to-end response
+latency. - Speech recognition failure rate. - AI fallback rate. - Widget
+load and connection failure rates. - Cost per completed voice
+interaction. - Business activation and retention rates.
+
+Metric definitions must be documented so that dashboard figures are
+consistent and meaningful. Do not present illustrative figures as actual
+product performance.
+
+23. DELIVERABLES
+
+Expected product deliverables: 1. Voxly public landing website. 2.
+Business registration and authentication. 3. Business dashboard. 4.
+Voice Agent management. 5. PDF upload and Knowledge Base processing. 6.
+AI question-answering service. 7. Speech-to-Text integration. 8.
+Text-to-Speech integration. 9. Embeddable website Voice Agent widget.
+10. Unique embed code for each agent. 11. Usage and operational
+analytics. 12. Tenant isolation and security controls. 13. API and
+deployment documentation. 14. Testing documentation. 15. Production
+deployment and operational runbooks.
+
+24. CONCLUSION
+
+Voxly is proposed as a commercial, voice-first AI customer support SaaS
+platform. It enables businesses to turn their existing PDF information
+into a website-based Voice Agent that can answer visitor questions
+through spoken interaction.
+
+The product’s core workflow is simple: a business uploads its
+information, Voxly processes it into a Knowledge Base, the business
+receives an Embed Widget snippet, and a developer installs that snippet
+on the business website. Visitors can then speak to the Voice Agent and
+hear answers grounded in the business’s information.
+
+The supplied Voxly design system provides a clear visual identity:
+corporate modern SaaS, cobalt blue and cool-white surfaces, Mulish,
+Instrument Sans and Source Code Pro typography, responsive dashboard
+layout, subtle elevation, and voice-first operational telemetry. The
+product should consistently use the terms Voice Agent, Knowledge Base,
+Embed Widget, and Resolution Rate.
+
+The recommended development approach is to build the platform as a
+secure multi-tenant SaaS system, with clear separation between
+dashboard, backend, document processing, AI retrieval, speech services,
+and the public website widget. Four developers can work in parallel on
+frontend, backend, AI/Knowledge Base, and voice/widget modules, provided
+they agree on shared API contracts and integration boundaries.
+
+Voxly’s commercial readiness will depend not only on a working voice
+demo, but also on reliable answers, low response latency, secure tenant
+isolation, predictable usage costs, browser compatibility, clear privacy
+practices, and dependable production operations.
+
+============================================================ END OF
+REPORT ============================================================
+
+SOURCE AND SCOPE NOTE
+
+This report is based on the uploaded “voxly_design_system.md” and the
+Voxly product concept described in the conversation. The design tokens,
+typography, layout, motion, terminology, and visual direction are
+derived from the supplied design-system file. Product workflows,
+requirements, architecture, data model, APIs, security controls, testing
+plan, business model, and roadmap are proposed project planning content.
+They are not claims that these features have already been implemented or
+deployed.
