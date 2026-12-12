@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, CheckCircle2, Copy, Globe, Plus, Trash2 } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
+import { API_BASE_URL, isApiConfigured, voxlyApi } from '../services/api';
 import { AppShell } from '../components/AppShell';
 import { Badge, Button } from '../components/Buttons';
 import { Modal } from '../components/Modals';
@@ -17,8 +18,10 @@ export default function EmbedIntegration() {
 
   const agent = agents.find((a) => a.id === selectedId) || agents[0];
 
+  const widgetScriptUrl = `${API_BASE_URL || 'https://cdn.voxly.ai'}/widget/v2/voice-orb.js`;
+
   const embedSnippet = `<script
-  src="https://cdn.voxly.ai/widget/v2/voice-orb.js"
+  src="${widgetScriptUrl}"
   data-agent-id="${agent?.id || 'YOUR_AGENT_ID'}"
   data-position="${agent?.screenPosition || 'bottom-right'}"
   data-theme="${agent?.theme || 'cobalt'}"
@@ -32,14 +35,26 @@ export default function EmbedIntegration() {
     setTimeout(() => setCopiedSnippet(false), 1800);
   };
 
-  const handleVerify = () => {
+  const handleVerify = async () => {
     if (!agent) return;
     setVerifying(true);
-    setTimeout(() => {
+    try {
+      if (isApiConfigured()) {
+        await voxlyApi.widget.configure(agent.id, { verify: true });
+        await voxlyApi.widget.getPublic(agent.publicWidgetId || agent.id);
+        await updateAgent(agent.id, { verifiedAt: 'Just now' });
+        showToast(`Widget endpoint verified live for ${agent.name}`);
+        return;
+      }
+      setTimeout(() => {
+        updateAgent(agent.id, { verifiedAt: 'Just now' });
+        showToast(`Widget verified live on ${agent.domain}`);
+      }, 650);
+    } catch (err) {
+      showToast(err.message || 'Widget verification failed', 'error');
+    } finally {
       setVerifying(false);
-      updateAgent(agent.id, { verifiedAt: 'Just now' });
-      showToast(`Widget verified live on ${agent.domain}`);
-    }, 650);
+    }
   };
 
   const handleAddDomain = (e) => {
@@ -87,7 +102,7 @@ export default function RootLayout({ children }) {
       <body>
         {children}
         <Script
-          src="https://cdn.voxly.ai/widget/v2/voice-orb.js"
+          src="${widgetScriptUrl}"
           data-agent-id="${agent?.id || 'agt_aria_9f3c2a1b'}"
           data-position="${agent?.screenPosition || 'bottom-right'}"
           strategy="afterInteractive"

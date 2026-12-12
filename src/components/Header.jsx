@@ -130,8 +130,9 @@ export function Header({ title, onOpenMobileMenu }) {
                 type="button"
                 className="dropdown-item dropdown-item--danger"
                 role="menuitem"
-                onClick={() => {
+                onClick={async () => {
                   setMenuOpen(false);
+                  await signOutUser();
                   navigate('/auth');
                 }}
               >

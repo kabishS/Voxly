@@ -1,0 +1,127 @@
+import crypto from 'node:crypto';
+import { localStore } from '../storage/localStore.js';
+import { answerQuestionWithRag } from '../services/ragService.js';
+import { recordVoiceInteraction } from '../services/voiceService.js';
+import { AppError } from '../utils/errors.js';
+import { validateAgentCreate, validateAgentPatch } from '../validators/schemas.js';
+
+async function getOwnedAgentOrThrow(businessId, agentId) {
+  const agent = await localStore.findOne(
+    'agents',
+    (a) => a.id === agentId && a.businessId === businessId
+  );
+  if (!agent) {
+    throw new AppError(404, 'Voice Agent not found in this workspace.', 'AGENT_NOT_FOUND');
+  }
+  return agent;
+}
+
+export async function listAgents(req, res) {
+  const agents = await localStore.find('agents', (a) => a.businessId === req.business.businessId);
+  agents.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  res.status(200).json({ agents });
+}
+
+export async function getAgent(req, res) {
+  const agent = await getOwnedAgentOrThrow(req.business.businessId, req.params.agentId);
+  res.status(200).json({ agent });
+}
+
+export async function createAgent(req, res) {
+  const existingAgents = await localStore.find(
+    'agents',
+    (a) => a.businessId === req.business.businessId
+  );
+
+  if (existingAgents.length >= (req.business.agentLimit || 5)) {
+    throw new AppError(
+      403,
+      `Your ${req.business.plan} plan allows up to ${req.business.agentLimit} Voice Agents.`,
+      'PLAN_LIMIT_REACHED'
+    );
+  }
+
+  const fields = validateAgentCreate(req.body);
+  const slug =
+    fields.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 10) || 'agent';
+
+  const now = new Date().toISOString();
+  const agent = {
+    id: `agt_${slug}_${crypto.randomBytes(4).toString('hex')}`,
+    businessId: req.business.businessId,
+    publicWidgetId: `pub_${crypto.randomBytes(8).toString('hex')}`,
+    ...fields,
+    greeting:
+      fields.greeting ||
+      `Hi, I'm ${fields.name.split(' ')[0]} from ${req.business.shortName || req.business.name}. How can I help you today?`,
+    domain: fields.domain || req.business.allowedDomains?.[0] || '',
+    calls30d: 0,
+    resolutionRate: 0,
+    avgLatencyMs: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await localStore.insert('agents', agent);
+  res.status(201).json({ agent });
+}
+
+export async function updateAgent(req, res) {
+  await getOwnedAgentOrThrow(req.business.businessId, req.params.agentId);
+  const patch = validateAgentPatch(req.body);
+  const updated = await localStore.updateOne(
+    'agents',
+    (a) => a.id === req.params.agentId && a.businessId === req.business.businessId,
+    { ...patch, updatedAt: new Date().toISOString() }
+  );
+  res.status(200).json({ agent: updated });
+}
+
+export async function deleteAgent(req, res) {
+  await getOwnedAgentOrThrow(req.business.businessId, req.params.agentId);
+  const { businessId } = req.business;
+  const { agentId } = req.params;
+
+  const agentDocs = await localStore.find(
+    'documents',
+    (d) => d.businessId === businessId && d.agentId === agentId
+  );
+
+  await Promise.all([
+    ...agentDocs.map((doc) => localStore.deletePdfFile(doc.storageKey)),
+    localStore.deleteWhere('chunks', (c) => c.businessId === businessId && c.agentId === agentId),
+    localStore.deleteWhere('documents', (d) => d.businessId === businessId && d.agentId === agentId),
+    localStore.deleteWhere('agents', (a) => a.businessId === businessId && a.id === agentId),
+  ]);
+
+  res.status(200).json({ ok: true });
+}
+
+export async function testAgent(req, res) {
+  const agent = await getOwnedAgentOrThrow(req.business.businessId, req.params.agentId);
+  const query = String(req.body?.message || req.body?.question || '').trim();
+  if (!query) {
+    throw new AppError(400, 'Enter a question to test this Voice Agent.', 'VALIDATION_ERROR');
+  }
+
+  const ragResult = await answerQuestionWithRag({
+    business: req.business,
+    agent,
+    query,
+  });
+
+  await recordVoiceInteraction({
+    business: req.business,
+    agent,
+    query,
+    ragResult,
+    channel: 'dashboard_test',
+    durationSeconds: 18,
+  });
+
+  res.status(200).json(ragResult);
+}

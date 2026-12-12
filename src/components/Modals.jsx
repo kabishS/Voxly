@@ -385,14 +385,14 @@ export function UploadPdfModal() {
     }
   }, [uploadModalOpen, primaryAgent, agents]);
 
-  const handleFiles = (files) => {
+  const handleFiles = async (files) => {
     if (!files || files.length === 0) return;
-    const result = uploadDocuments(files, selectedAgent, category);
-    if (result.errors.length > 0) {
+    const result = await uploadDocuments(files, selectedAgent, category);
+    if (result?.errors?.length > 0) {
       setErrorMsg(result.errors.join(' '));
       return;
     }
-    if (result.added > 0) {
+    if (result?.added > 0) {
       closeUploadModal();
     }
   };

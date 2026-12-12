@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
+import { isApiConfigured, voxlyApi } from '../services/api';
 import { Badge, Button, ThemeToggleButton } from '../components/Buttons';
 import { Modal } from '../components/Modals';
 import { VoxlyLogo, WaveformBars } from '../components/VoxlyLogo';
@@ -53,13 +54,25 @@ export default function LandingPage() {
     }
   };
 
-  const handleContactSubmit = (e) => {
+  const handleContactSubmit = async (e) => {
     e.preventDefault();
     if (!contactForm.name.trim() || !contactForm.email.includes('@')) {
       setContactError('Please enter your name and a valid work email.');
       return;
     }
     setContactError('');
+    if (isApiConfigured()) {
+      try {
+        const res = await voxlyApi.public.contact(contactForm);
+        setContactOpen(false);
+        setContactForm({ name: '', email: '', company: '', notes: '' });
+        showToast(res?.message || 'Enterprise inquiry submitted — our solutions team will reach out shortly');
+        return;
+      } catch (err) {
+        setContactError(err.message || 'Failed to submit inquiry.');
+        return;
+      }
+    }
     setContactOpen(false);
     setContactForm({ name: '', email: '', company: '', notes: '' });
     showToast('Enterprise inquiry submitted — our solutions team will reach out shortly');

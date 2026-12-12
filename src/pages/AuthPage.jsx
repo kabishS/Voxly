@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
+import { API_BASE_URL, isApiConfigured, voxlyApi } from '../services/api';
 import { Button, ThemeToggleButton } from '../components/Buttons';
 import { Modal } from '../components/Modals';
 import { VoxlyLogo } from '../components/VoxlyLogo';
@@ -29,6 +30,10 @@ export default function AuthPage() {
     if (paramMode === 'signin' || paramMode === 'signup') {
       setMode(paramMode);
       setErrors({});
+    }
+    const oauthErr = searchParams.get('oauth_error');
+    if (oauthErr) {
+      setErrors({ form: oauthErr });
     }
   }, [searchParams]);
 
@@ -60,6 +65,7 @@ export default function AuthPage() {
         email: email.trim(),
         password,
         companyName: isSignup ? companyName.trim() : undefined,
+        plan: isSignup ? searchParams.get('plan') || undefined : undefined,
       });
       navigate('/dashboard');
     } catch (err) {
@@ -70,16 +76,36 @@ export default function AuthPage() {
   };
 
   const handleSso = (provider) => {
-    showToast(`${provider} SSO requires backend OAuth configuration`);
+    const slug = provider.toLowerCase();
+    if (!isApiConfigured()) {
+      showToast(`${provider} SSO requires backend connection (set VITE_API_BASE_URL)`);
+      return;
+    }
+    const returnTo = window.location.origin;
+    window.location.assign(
+      `${API_BASE_URL}/api/auth/oauth/${encodeURIComponent(slug)}?returnTo=${encodeURIComponent(returnTo)}`
+    );
   };
 
-  const handlePasswordReset = (e) => {
+  const handlePasswordReset = async (e) => {
     e.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail.trim())) {
       setResetError('Enter a valid work email address.');
       return;
     }
     setResetError('');
+    if (isApiConfigured()) {
+      try {
+        const res = await voxlyApi.auth.forgotPassword({ email: resetEmail.trim() });
+        setResetOpen(false);
+        showToast(res?.message || `Password reset link sent to ${resetEmail.trim()}`);
+        setResetEmail('');
+        return;
+      } catch (err) {
+        setResetError(err.message || 'Failed to request password reset.');
+        return;
+      }
+    }
     setResetOpen(false);
     showToast(`Password reset link sent to ${resetEmail.trim()}`);
     setResetEmail('');
@@ -281,6 +307,12 @@ export default function AuthPage() {
               </div>
               {errors.password && <span className="field-error">{errors.password}</span>}
             </div>
+
+            {errors.form && (
+              <div className="badge badge--error" style={{ padding: '10px 12px', width: '100%' }}>
+                {errors.form}
+              </div>
+            )}
 
             <Button type="submit" variant="primary" size="lg" fullWidth disabled={submitting}>
               {submitting

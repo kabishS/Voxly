@@ -8,7 +8,7 @@ import { Modal } from '../components/Modals';
 
 export default function Settings() {
   const navigate = useNavigate();
-  const { workspace, theme, toggleTheme, updateWorkspace, rotateApiKey, showToast } = useVoxly();
+  const { workspace, theme, toggleTheme, updateWorkspace, deleteWorkspace, rotateApiKey, showToast } = useVoxly();
 
   const [orgName, setOrgName] = useState(workspace.name);
   const [fallbackEmail, setFallbackEmail] = useState(workspace.fallbackEmail);
@@ -70,13 +70,18 @@ export default function Settings() {
     setTimeout(() => setCopiedKey(false), 1600);
   };
 
-  const handleConfirmDelete = (e) => {
+  const handleConfirmDelete = async (e) => {
     e.preventDefault();
     if (deleteConfirmText.trim() !== 'DELETE') return;
-    setDeleteOpen(false);
-    setDeleteConfirmText('');
-    showToast('Workspace scheduled for deletion — returning to sign in');
-    setTimeout(() => navigate('/auth?mode=signup'), 800);
+    try {
+      await deleteWorkspace();
+      setDeleteOpen(false);
+      setDeleteConfirmText('');
+      showToast('Workspace permanently deleted — returning to sign up');
+      setTimeout(() => navigate('/auth?mode=signup'), 500);
+    } catch (err) {
+      showToast(err.message || 'Failed to delete workspace', 'error');
+    }
   };
 
   return (

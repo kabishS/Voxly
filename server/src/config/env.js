@@ -1,0 +1,53 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SERVER_ROOT = path.resolve(__dirname, '..', '..');
+
+dotenv.config({ path: path.join(SERVER_ROOT, '.env') });
+
+const DEFAULT_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+];
+
+function parseOrigins(raw) {
+  if (!raw || !raw.trim()) return DEFAULT_ORIGINS;
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+export const env = {
+  nodeEnv: process.env.NODE_ENV || 'development',
+  isProd: process.env.NODE_ENV === 'production',
+  port: Number(process.env.PORT || 4000),
+  host: process.env.HOST || '0.0.0.0',
+  serverRoot: SERVER_ROOT,
+  storageDir: path.resolve(SERVER_ROOT, process.env.STORAGE_DIR || 'storage'),
+  corsOrigins: parseOrigins(process.env.CORS_ORIGINS),
+  sessionSecret:
+    process.env.SESSION_SECRET ||
+    'voxly-dev-session-secret-change-in-production-9c4b1e7f',
+  sessionCookieName: process.env.SESSION_COOKIE_NAME || 'voxly_session',
+  sessionTtlMs: Number(process.env.SESSION_TTL_DAYS || 7) * 24 * 60 * 60 * 1000,
+  groqApiKey: process.env.GROQ_API_KEY || '',
+  groqModel: process.env.GROQ_MODEL || 'llama-3.1-8b-instant',
+  groqSttModel: process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo',
+  publicBaseUrl: (process.env.PUBLIC_BASE_URL || 'http://localhost:4000').replace(/\/$/, ''),
+  frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:5174').replace(/\/$/, ''),
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  googleRedirectUri:
+    process.env.GOOGLE_REDIRECT_URI || 'http://localhost:4000/api/auth/oauth/google/callback',
+  githubClientId: process.env.GITHUB_CLIENT_ID || '',
+  githubClientSecret: process.env.GITHUB_CLIENT_SECRET || '',
+  githubRedirectUri:
+    process.env.GITHUB_REDIRECT_URI || 'http://localhost:4000/api/auth/oauth/github/callback',
+  maxPdfSizeBytes: Number(process.env.MAX_PDF_SIZE_MB || 25) * 1024 * 1024,
+};

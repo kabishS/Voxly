@@ -1,0 +1,415 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { localStore } from '../src/storage/localStore.js';
+import { createApp } from '../src/app.js';
+
+/**
+ * Generates a valid single-page PDF 1.4 buffer containing selectable text.
+ */
+function buildSamplePdfBuffer(textLines) {
+  const escaped = textLines
+    .map((line, i) => {
+      const safe = line.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+      return i === 0 ? `(${safe}) Tj` : `0 -18 Td (${safe}) Tj`;
+    })
+    .join('\n');
+
+  const streamContent = `BT\n/F1 12 Tf\n72 720 Td\n${escaped}\nET\n`;
+  const objects = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
+    `4 0 obj\n<< /Length ${Buffer.byteLength(streamContent, 'utf8')} >>\nstream\n${streamContent}\nendstream\nendobj\n`,
+    '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+  ];
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const obj of objects) {
+    offsets.push(Buffer.byteLength(pdf, 'utf8'));
+    pdf += obj;
+  }
+  const xrefPos = Buffer.byteLength(pdf, 'utf8');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f\r\n`;
+  for (let i = 1; i < offsets.length; i += 1) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n\r\n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return Buffer.from(pdf, 'utf8');
+}
+
+function extractSessionCookie(res, cookieName = 'voxly_session') {
+  const list = typeof res.headers.getSetCookie === 'function'
+    ? res.headers.getSetCookie()
+    : [res.headers.get('set-cookie') || ''];
+  const match = list.find((c) => c.startsWith(`${cookieName}=`));
+  return match ? match.split(';')[0] : '';
+}
+
+let server;
+let baseUrl;
+let tempStorageDir;
+
+test.before(async () => {
+  tempStorageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'voxly-test-'));
+  localStore.setBaseDir(tempStorageDir);
+  await localStore.init();
+
+  const app = createApp();
+  await new Promise((resolve) => {
+    server = app.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  if (tempStorageDir) {
+    await fs.rm(tempStorageDir, { recursive: true, force: true });
+  }
+});
+
+test('health endpoint reports local-fs storage', async () => {
+  const res = await fetch(`${baseUrl}/api/health`);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.status, 'ok');
+  assert.equal(body.storage, 'local-fs');
+});
+
+test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget, analytics, and deletion', async () => {
+  // 1. Register Business A
+  const regA = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      companyName: 'Northstar Billing Inc.',
+      email: 'owner@northstar.io',
+      password: 'Password123!',
+    }),
+  });
+  assert.equal(regA.status, 201);
+  const cookieA = extractSessionCookie(regA);
+  assert.ok(cookieA.includes('voxly_session='));
+  const dataA = await regA.json();
+  assert.equal(dataA.business.name, 'Northstar Billing Inc.');
+  assert.ok(dataA.business.apiKey.startsWith('vx_live_'));
+
+  // Duplicate email rejected
+  const dupRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      companyName: 'Dup Co',
+      email: 'owner@northstar.io',
+      password: 'Password123!',
+    }),
+  });
+  assert.equal(dupRes.status, 409);
+
+  // Unauthenticated access rejected
+  const unauthRes = await fetch(`${baseUrl}/api/business`);
+  assert.equal(unauthRes.status, 401);
+
+  // 2. Register Business B for tenant isolation verification
+  const regB = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      companyName: 'Rival Corp',
+      email: 'admin@rival.io',
+      password: 'Password123!',
+    }),
+  });
+  assert.equal(regB.status, 201);
+  const cookieB = extractSessionCookie(regB);
+
+  // 3. Create Voice Agent in Business A
+  const createAgentRes = await fetch(`${baseUrl}/api/agents`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+    body: JSON.stringify({
+      name: 'Aria Billing Concierge',
+      voiceId: 'claire',
+      description: 'Handles pricing, SLA, and billing inquiries.',
+      publishNow: true,
+      domain: 'support.northstar.io',
+    }),
+  });
+  assert.equal(createAgentRes.status, 201);
+  const { agent: agentA } = await createAgentRes.json();
+  assert.equal(agentA.status, 'Live');
+  assert.ok(agentA.publicWidgetId.startsWith('pub_'));
+
+  // Business B cannot view or modify Business A's agent
+  const crossGet = await fetch(`${baseUrl}/api/agents/${agentA.id}`, {
+    headers: { Cookie: cookieB },
+  });
+  assert.equal(crossGet.status, 404);
+
+  // 4. Reject fake PDF (invalid magic bytes)
+  const fakeForm = new FormData();
+  fakeForm.append('file', new Blob(['not a pdf'], { type: 'application/pdf' }), 'fake.pdf');
+  const fakeUpload = await fetch(`${baseUrl}/api/agents/${agentA.id}/documents`, {
+    method: 'POST',
+    headers: { Cookie: cookieA },
+    body: fakeForm,
+  });
+  assert.equal(fakeUpload.status, 400);
+
+  // 5. Upload real PDF to Business A's agent
+  const pdfBuf = buildSamplePdfBuffer([
+    'Northstar Pro Plan Pricing and Security Guide.',
+    'The Pro plan costs $149 per month and includes 5,000 voice minutes.',
+    'SOC 2 Type II audit logs and custom voice cloning are included in Pro.',
+    'Refund requests are processed within 5 business days to the original card.',
+  ]);
+  const validForm = new FormData();
+  validForm.append('file', new Blob([pdfBuf], { type: 'application/pdf' }), 'Pricing_2026.pdf');
+  validForm.append('category', 'Pricing & Plans');
+
+  const uploadRes = await fetch(`${baseUrl}/api/agents/${agentA.id}/documents`, {
+    method: 'POST',
+    headers: { Cookie: cookieA },
+    body: validForm,
+  });
+  assert.equal(uploadRes.status, 201);
+  const { document: docA } = await uploadRes.json();
+  assert.equal(docA.status, 'Indexed', `Expected Indexed, got ${docA.status}: ${docA.errorMessage}`);
+  assert.ok(docA.chunks >= 1);
+
+  // Verify PDF file exists in local storage on disk
+  const diskPdfPath = path.join(tempStorageDir, 'uploads', dataA.business.businessId, `${docA.id}.pdf`);
+  const stat = await fs.stat(diskPdfPath);
+  assert.ok(stat.size > 100);
+
+  // 6. Test grounded RAG response
+  const testRes = await fetch(`${baseUrl}/api/agents/${agentA.id}/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+    body: JSON.stringify({ message: 'How much does the Pro plan cost and does it include SOC 2?' }),
+  });
+  assert.equal(testRes.status, 200);
+  const testData = await testRes.json();
+  assert.ok(testData.answer.includes('149'));
+  assert.ok(testData.answer.includes('SOC 2'));
+  assert.equal(testData.outcome, 'Resolved');
+  assert.ok(testData.citations.length >= 1);
+  assert.equal(testData.citations[0].fileName, 'Pricing_2026.pdf');
+
+  // 7. Public Widget config, origin restriction, and voice answer
+  const patchDomains = await fetch(`${baseUrl}/api/business`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+    body: JSON.stringify({ allowedDomains: ['support.northstar.io'], rotateApiKey: true }),
+  });
+  assert.equal(patchDomains.status, 200);
+  const bizUpdated = await patchDomains.json();
+  assert.notEqual(bizUpdated.apiKey, dataA.business.apiKey);
+
+  // Unauthorized origin rejected
+  const blockedWidget = await fetch(`${baseUrl}/api/public/widget/${agentA.publicWidgetId}`, {
+    headers: { Origin: 'https://evil-site.example' },
+  });
+  assert.equal(blockedWidget.status, 403);
+
+  // Allowed origin succeeds and never leaks private apiKey
+  const okWidget = await fetch(`${baseUrl}/api/public/widget/${agentA.publicWidgetId}`, {
+    headers: { Origin: 'https://support.northstar.io' },
+  });
+  assert.equal(okWidget.status, 200);
+  const widgetData = await okWidget.json();
+  assert.equal(widgetData.widget.enabled, true);
+  assert.equal(widgetData.widget.apiKey, undefined);
+
+  // Public voice answer
+  const publicAns = await fetch(`${baseUrl}/api/public/voice/${agentA.id}/answer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://support.northstar.io' },
+    body: JSON.stringify({ question: 'How long do refund requests take?' }),
+  });
+  assert.equal(publicAns.status, 200);
+  const publicAnsData = await publicAns.json();
+  assert.ok(publicAnsData.answer.includes('5 business days'));
+
+  // Embed script endpoint
+  const scriptRes = await fetch(`${baseUrl}/widget/v2/voice-orb.js`);
+  assert.equal(scriptRes.status, 200);
+  const scriptText = await scriptRes.text();
+  assert.ok(scriptText.includes('voxly-voice-widget-host'));
+
+  // 8. Analytics reflects recorded sessions
+  const analyticsRes = await fetch(`${baseUrl}/api/analytics/overview?range=30d`, {
+    headers: { Cookie: cookieA },
+  });
+  assert.equal(analyticsRes.status, 200);
+  const analytics = await analyticsRes.json();
+  assert.equal(analytics.totalCalls, '2');
+  assert.ok(analytics.bars.length > 0);
+  assert.equal(analytics.recentSessions.length, 2);
+
+  // 9. Document reassignment, reprocess, x-api-key auth, PII redaction, and paused agent guard
+  const createAgent2Res = await fetch(`${baseUrl}/api/agents`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+    body: JSON.stringify({
+      name: 'Marcus Support',
+      voiceId: 'marcus',
+      description: 'Backup technical support voice agent.',
+      publishNow: false,
+    }),
+  });
+  assert.equal(createAgent2Res.status, 201);
+  const { agent: agentA2 } = await createAgent2Res.json();
+
+  const reassignRes = await fetch(`${baseUrl}/api/documents/${docA.id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+    body: JSON.stringify({ agentId: agentA2.id }),
+  });
+  assert.equal(reassignRes.status, 200);
+  const { document: reassignedDoc } = await reassignRes.json();
+  assert.equal(reassignedDoc.agentId, agentA2.id);
+
+  const reprocessRes = await fetch(`${baseUrl}/api/documents/${docA.id}/reprocess`, {
+    method: 'POST',
+    headers: { Cookie: cookieA },
+  });
+  assert.equal(reprocessRes.status, 200);
+  const { document: reprocessedDoc } = await reprocessRes.json();
+  assert.equal(reprocessedDoc.status, 'Indexed');
+
+  // Test PII redaction in logged session topic using x-api-key header
+  const piiRes = await fetch(`${baseUrl}/api/agents/${agentA2.id}/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': bizUpdated.apiKey },
+    body: JSON.stringify({ message: 'My email is john.doe@example.com and SSN 123-45-6789, what is Pro pricing?' }),
+  });
+  assert.equal(piiRes.status, 200);
+  const piiData = await piiRes.json();
+  assert.ok(piiData.answer.includes('149'));
+
+  const usageRes = await fetch(`${baseUrl}/api/analytics/usage?range=30d`, {
+    headers: { 'x-api-key': bizUpdated.apiKey },
+  });
+  assert.equal(usageRes.status, 200);
+  const usageData = await usageRes.json();
+  assert.ok(usageData.usedVoiceMinutes > 0);
+
+  const agentAnalyticsRes = await fetch(`${baseUrl}/api/analytics/agents/${agentA2.id}?range=30d`, {
+    headers: { Cookie: cookieA },
+  });
+  assert.equal(agentAnalyticsRes.status, 200);
+  const agentAnalytics = await agentAnalyticsRes.json();
+  assert.equal(agentAnalytics.recentSessions.length, 1);
+  assert.ok(agentAnalytics.recentSessions[0].topic.includes('[REDACTED-EMAIL]'));
+  assert.ok(agentAnalytics.recentSessions[0].topic.includes('[REDACTED-SSN]'));
+
+  // Paused/Draft agent rejects public voice requests
+  const pausedPublic = await fetch(`${baseUrl}/api/public/voice/${agentA2.id}/answer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://support.northstar.io' },
+    body: JSON.stringify({ question: 'Hello?' }),
+  });
+  assert.equal(pausedPublic.status, 503);
+
+  // Scanned/empty PDF marks document Failed cleanly
+  const emptyPdfBuf = buildSamplePdfBuffer(['']);
+  const emptyForm = new FormData();
+  emptyForm.append('file', new Blob([emptyPdfBuf], { type: 'application/pdf' }), 'scanned.pdf');
+  const emptyUploadRes = await fetch(`${baseUrl}/api/agents/${agentA2.id}/documents`, {
+    method: 'POST',
+    headers: { Cookie: cookieA },
+    body: emptyForm,
+  });
+  assert.equal(emptyUploadRes.status, 201);
+  const { document: emptyDoc } = await emptyUploadRes.json();
+  assert.equal(emptyDoc.status, 'Failed');
+  assert.equal(emptyDoc.errorCode, 'EMPTY_OR_SCANNED_PDF');
+
+  // Enterprise contact inquiry persists cleanly
+  const contactRes = await fetch(`${baseUrl}/api/public/contact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: 'Alex Rivera',
+      email: 'alex@enterprise.com',
+      company: 'Enterprise Corp',
+      notes: '50,000 voice minutes/mo',
+    }),
+  });
+  assert.equal(contactRes.status, 201);
+
+  // 10. Delete document removes PDF file from local disk
+  const delDoc = await fetch(`${baseUrl}/api/documents/${docA.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookieA },
+  });
+  assert.equal(delDoc.status, 200);
+  await assert.rejects(() => fs.stat(diskPdfPath), { code: 'ENOENT' });
+
+  // 11. Delete Business A cleans up workspace
+  const delBiz = await fetch(`${baseUrl}/api/business`, {
+    method: 'DELETE',
+    headers: { Cookie: cookieA },
+  });
+  assert.equal(delBiz.status, 200);
+
+  const afterDelMe = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Cookie: cookieA },
+  });
+  assert.equal(afterDelMe.status, 401);
+
+  // 12. Google OAuth flow (local dev SSO & providers metadata)
+  const providersRes = await fetch(`${baseUrl}/api/auth/oauth/providers`);
+  assert.equal(providersRes.status, 200);
+  const providersJson = await providersRes.json();
+  assert.equal(providersJson.providers.google.mode, 'local_dev');
+
+  const startGoogle = await fetch(
+    `${baseUrl}/api/auth/oauth/google?returnTo=${encodeURIComponent('http://localhost:5174')}`
+  );
+  assert.equal(startGoogle.status, 200);
+  const cspHeader = startGoogle.headers.get('content-security-policy') || '';
+  assert.equal(cspHeader.includes('form-action'), false);
+  const oauthStateCookie = extractSessionCookie(startGoogle, 'voxly_oauth_state');
+  assert.ok(oauthStateCookie.includes('voxly_oauth_state='));
+  const html = await startGoogle.text();
+  const stateMatch = html.match(/name="state"\s+value="([^"]+)"/);
+  assert.ok(stateMatch && stateMatch[1]);
+
+  const devComplete = await fetch(`${baseUrl}/api/auth/oauth/google/dev`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Cookie: oauthStateCookie,
+    },
+    body: new URLSearchParams({
+      state: stateMatch[1],
+      email: 'google.user@acme.io',
+      name: 'Google Tester',
+      companyName: 'Google Workspace Co',
+    }),
+    redirect: 'manual',
+  });
+  assert.equal(devComplete.status, 302);
+  assert.equal(devComplete.headers.get('location'), 'http://localhost:5174/dashboard');
+  const googleSessionCookie = extractSessionCookie(devComplete);
+  assert.ok(googleSessionCookie.includes('voxly_session='));
+
+  const googleMe = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Cookie: googleSessionCookie },
+  });
+  assert.equal(googleMe.status, 200);
+  const googleUser = await googleMe.json();
+  assert.equal(googleUser.user.email, 'google.user@acme.io');
+  assert.equal(googleUser.user.authProvider, 'google');
+});

@@ -1,5 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { NEURAL_VOICES } from '../data/voices';
+import {
+  MOCK_AGENTS,
+  MOCK_ANALYTICS,
+  MOCK_DOCUMENTS,
+  MOCK_WORKSPACE,
+} from '../data/mockData';
 import { isApiConfigured, voxlyApi } from '../services/api';
 
 const VoxlyContext = createContext(null);
@@ -45,11 +51,15 @@ export function VoxlyProvider({ children }) {
   });
 
   const [user, setUser] = useState(null);
-  const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
-  const [agents, setAgents] = useState([]);
-  const [documents, setDocuments] = useState([]);
+  const [workspace, setWorkspace] = useState(() =>
+    isApiConfigured() ? EMPTY_WORKSPACE : MOCK_WORKSPACE
+  );
+  const [agents, setAgents] = useState(() => (isApiConfigured() ? [] : MOCK_AGENTS));
+  const [documents, setDocuments] = useState(() => (isApiConfigured() ? [] : MOCK_DOCUMENTS));
   const [selectedAgentId, setSelectedAgentId] = useState(null);
-  const [analyticsByRange, setAnalyticsByRange] = useState({});
+  const [analyticsByRange, setAnalyticsByRange] = useState(() =>
+    isApiConfigured() ? {} : MOCK_ANALYTICS
+  );
   const [loading, setLoading] = useState(() => isApiConfigured());
 
   // Global modal triggers (available from Top Header on every dashboard page)
@@ -84,6 +94,11 @@ export function VoxlyProvider({ children }) {
 
   const refreshWorkspaceData = useCallback(async () => {
     if (!isApiConfigured()) {
+      setWorkspace(MOCK_WORKSPACE);
+      setAgents(MOCK_AGENTS);
+      setDocuments(MOCK_DOCUMENTS);
+      setSelectedAgentId((prev) => prev || MOCK_AGENTS[0]?.id || null);
+      setAnalyticsByRange(MOCK_ANALYTICS);
       setLoading(false);
       return;
     }
@@ -140,7 +155,9 @@ export function VoxlyProvider({ children }) {
   const fetchAnalytics = useCallback(
     async (range = '30d') => {
       if (!isApiConfigured()) {
-        return EMPTY_ANALYTICS;
+        const normalized = MOCK_ANALYTICS[range] || EMPTY_ANALYTICS;
+        setAnalyticsByRange((prev) => ({ ...prev, [range]: normalized }));
+        return normalized;
       }
       try {
         const data = await voxlyApi.analytics.overview(range);
@@ -385,7 +402,21 @@ export function VoxlyProvider({ children }) {
   );
 
   const reassignDocument = useCallback(
-    (docId, agentId) => {
+    async (docId, agentId) => {
+      if (isApiConfigured()) {
+        try {
+          const res = await voxlyApi.documents.update(docId, { agentId });
+          const updated = res?.document || res;
+          setDocuments((prev) =>
+            prev.map((doc) => (doc.id === docId ? { ...doc, ...(updated || { agentId }) } : doc))
+          );
+          showToast('Updated document agent assignment');
+          return;
+        } catch (err) {
+          showToast(err.message || 'Failed to reassign document', 'error');
+          return;
+        }
+      }
       setDocuments((prev) =>
         prev.map((doc) => (doc.id === docId ? { ...doc, agentId, updatedAt: 'Just now' } : doc))
       );
@@ -449,7 +480,7 @@ export function VoxlyProvider({ children }) {
   }, [showToast]);
 
   const authenticateUser = useCallback(
-    async ({ mode, email, password, companyName }) => {
+    async ({ mode, email, password, companyName, plan }) => {
       const cleanEmail = email?.trim() || '';
       if (isApiConfigured()) {
         const res =
@@ -458,6 +489,7 @@ export function VoxlyProvider({ children }) {
                 email: cleanEmail,
                 password,
                 companyName: companyName?.trim(),
+                ...(plan ? { plan } : {}),
               })
             : await voxlyApi.auth.login({ email: cleanEmail, password });
         if (res?.user) setUser(res.user);
@@ -501,6 +533,18 @@ export function VoxlyProvider({ children }) {
     [refreshWorkspaceData, showToast]
   );
 
+  const deleteWorkspace = useCallback(async () => {
+    if (isApiConfigured()) {
+      await voxlyApi.business.remove();
+    }
+    setUser(null);
+    setWorkspace(EMPTY_WORKSPACE);
+    setAgents([]);
+    setDocuments([]);
+    setSelectedAgentId(null);
+    setAnalyticsByRange({});
+  }, []);
+
   const signOutUser = useCallback(async () => {
     if (isApiConfigured()) {
       try {
@@ -517,12 +561,53 @@ export function VoxlyProvider({ children }) {
     setAnalyticsByRange({});
   }, []);
 
-  const testAgentQuery = useCallback(async (agentId, message) => {
-    if (!isApiConfigured()) {
-      throw new Error('Backend API is not configured. Set VITE_API_BASE_URL to test live RAG responses.');
-    }
-    return voxlyApi.agents.test(agentId, { message });
-  }, []);
+  const testAgentQuery = useCallback(
+    async (agentId, message) => {
+      if (!isApiConfigured()) {
+        throw new Error('Backend API is not configured. Set VITE_API_BASE_URL to test live RAG responses.');
+      }
+      const res = await voxlyApi.agents.test(agentId, { message });
+      // Refresh usage, agent call counts, and analytics in the background
+      Promise.allSettled([
+        voxlyApi.business.get().then((b) => {
+          const biz = b?.business || b;
+          if (biz) setWorkspace((prev) => ({ ...prev, ...biz }));
+        }),
+        voxlyApi.agents.list().then((a) => {
+          const list = Array.isArray(a) ? a : a?.agents || [];
+          setAgents(list);
+        }),
+        fetchAnalytics('30d'),
+      ]).catch(() => {});
+      return res;
+    },
+    [fetchAnalytics]
+  );
+
+  // Poll indexing status while any uploaded document is still processing
+  useEffect(() => {
+    if (!isApiConfigured()) return undefined;
+    const pending = documents.filter((d) => d.status === 'Chunking' || d.status === 'Queued');
+    if (pending.length === 0) return undefined;
+
+    const timer = setInterval(async () => {
+      const updates = await Promise.allSettled(
+        pending.map((d) => voxlyApi.documents.status(d.id))
+      );
+      setDocuments((prev) =>
+        prev.map((doc) => {
+          const idx = pending.findIndex((p) => p.id === doc.id);
+          if (idx === -1) return doc;
+          const res = updates[idx];
+          if (res?.status !== 'fulfilled' || !res.value) return doc;
+          const fresh = res.value.document || res.value;
+          return { ...doc, ...fresh };
+        })
+      );
+    }, 1500);
+
+    return () => clearInterval(timer);
+  }, [documents]);
 
   const value = {
     theme,
@@ -549,6 +634,7 @@ export function VoxlyProvider({ children }) {
     reassignDocument,
     deleteDocument,
     updateWorkspace,
+    deleteWorkspace,
     rotateApiKey,
     authenticateUser,
     signOutUser,

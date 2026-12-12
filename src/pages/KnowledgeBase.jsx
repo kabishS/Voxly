@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CloudUpload,
   FolderOpen,
@@ -26,6 +26,12 @@ export default function KnowledgeBase() {
   const [agentFilter, setAgentFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [uploadAgentId, setUploadAgentId] = useState(agents[0]?.id || '');
+
+  useEffect(() => {
+    if (!uploadAgentId && agents[0]?.id) {
+      setUploadAgentId(agents[0].id);
+    }
+  }, [agents, uploadAgentId]);
   const [uploadCategory, setUploadCategory] = useState('Help & FAQs');
   const [dragOver, setDragOver] = useState(false);
   const [uploadError, setUploadError] = useState('');
