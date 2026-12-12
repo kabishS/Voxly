@@ -61,9 +61,9 @@ export default function KnowledgeBase() {
     });
   }, [documents, query, agentFilter, statusFilter, agentNameMap]);
 
-  const handleFiles = (files) => {
+  const handleFiles = async (files) => {
     if (!files || files.length === 0) return;
-    const res = uploadDocuments(files, uploadAgentId, uploadCategory);
+    const res = await uploadDocuments(files, uploadAgentId, uploadCategory);
     if (res.errors.length > 0) {
       setUploadError(res.errors.join(' '));
     } else {

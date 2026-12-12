@@ -9,7 +9,7 @@ import { VoxlyLogo } from '../components/VoxlyLogo';
 export default function AuthPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { signInDemoUser, showToast, toast } = useVoxly();
+  const { authenticateUser, showToast, toast } = useVoxly();
 
   const initialMode = searchParams.get('mode') === 'signin' ? 'signin' : 'signup';
   const [mode, setMode] = useState(initialMode);
@@ -49,27 +49,28 @@ export default function AuthPage() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
     setSubmitting(true);
-    setTimeout(() => {
-      signInDemoUser({
+    try {
+      await authenticateUser({
+        mode,
         email: email.trim(),
+        password,
         companyName: isSignup ? companyName.trim() : undefined,
       });
-      setSubmitting(false);
       navigate('/dashboard');
-    }, 350);
+    } catch (err) {
+      setErrors({ form: err.message || 'Authentication failed. Please try again.' });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSso = (provider) => {
-    showToast(`Continuing with ${provider} SSO...`);
-    setTimeout(() => {
-      signInDemoUser({ email: 'sarah@acmecloud.io' });
-      navigate('/dashboard');
-    }, 450);
+    showToast(`${provider} SSO requires backend OAuth configuration`);
   };
 
   const handlePasswordReset = (e) => {
@@ -208,7 +209,7 @@ export default function AuthPage() {
                 <input
                   id="company-name"
                   type="text"
-                  placeholder="Acme Cloud Inc."
+                  placeholder="Your Company Inc."
                   className={`field-input ${errors.companyName ? 'field-input--error' : ''}`}
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
@@ -224,7 +225,7 @@ export default function AuthPage() {
               <input
                 id="work-email"
                 type="email"
-                placeholder="sarah@acmecloud.io"
+                placeholder="you@company.com"
                 className={`field-input ${errors.email ? 'field-input--error' : ''}`}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}

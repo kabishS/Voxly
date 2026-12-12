@@ -19,7 +19,7 @@ export default function EmbedIntegration() {
 
   const embedSnippet = `<script
   src="https://cdn.voxly.ai/widget/v2/voice-orb.js"
-  data-agent-id="${agent?.id || 'agt_aria_9f3c2a1b'}"
+  data-agent-id="${agent?.id || 'YOUR_AGENT_ID'}"
   data-position="${agent?.screenPosition || 'bottom-right'}"
   data-theme="${agent?.theme || 'cobalt'}"
   async
@@ -51,7 +51,7 @@ export default function EmbedIntegration() {
       .replace(/\/.*$/, '');
 
     if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(cleaned)) {
-      setDomainError('Enter a valid hostname such as support.acmecloud.io');
+      setDomainError('Enter a valid hostname such as support.yourdomain.com');
       return;
     }
     if (workspace.allowedDomains.includes(cleaned)) {
@@ -228,7 +228,7 @@ ${embedSnippet}`,
             <input
               type="text"
               className="field-input"
-              placeholder="e.g. support.acmecloud.io"
+              placeholder="e.g. support.yourdomain.com"
               value={newDomain}
               onChange={(e) => setNewDomain(e.target.value)}
               aria-label="New allowed domain"

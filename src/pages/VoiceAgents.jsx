@@ -10,7 +10,7 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react';
-import { NEURAL_VOICES } from '../data/mockData';
+import { NEURAL_VOICES } from '../data/voices';
 import { useVoxly } from '../context/VoxlyContext';
 import { AppShell } from '../components/AppShell';
 import { Badge, Button } from '../components/Buttons';
@@ -38,7 +38,7 @@ export default function VoiceAgents() {
     name: '',
     voiceId: 'claire',
     language: 'English (US)',
-    domain: 'app.acmecloud.io',
+    domain: workspace.allowedDomains[0] || '',
     description: '',
     greeting: '',
     publishNow: false,
@@ -66,7 +66,7 @@ export default function VoiceAgents() {
     });
   }, [agents, query, statusFilter]);
 
-  const handleCreate = (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
     if (form.name.trim().length < 2) {
       setFormError('Enter an agent name (at least 2 characters).');
@@ -77,17 +77,21 @@ export default function VoiceAgents() {
       return;
     }
     setFormError('');
-    createAgent(form);
-    setCreateOpen(false);
-    setForm({
-      name: '',
-      voiceId: 'claire',
-      language: 'English (US)',
-      domain: 'app.acmecloud.io',
-      description: '',
-      greeting: '',
-      publishNow: false,
-    });
+    try {
+      await createAgent(form);
+      setCreateOpen(false);
+      setForm({
+        name: '',
+        voiceId: 'claire',
+        language: 'English (US)',
+        domain: workspace.allowedDomains[0] || '',
+        description: '',
+        greeting: '',
+        publishNow: false,
+      });
+    } catch (err) {
+      setFormError(err.message || 'Failed to create voice agent.');
+    }
   };
 
   return (

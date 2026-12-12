@@ -9,7 +9,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { MOCK_QA_KNOWLEDGE, NEURAL_VOICES } from '../data/mockData';
+import { NEURAL_VOICES } from '../data/voices';
 import { useVoxly } from '../context/VoxlyContext';
 import { Badge, Button } from './Buttons';
 import { WaveformBars } from './VoxlyLogo';
@@ -54,14 +54,8 @@ export function Modal({ open, onClose, title, subtitle, large = false, children 
   );
 }
 
-const SAMPLE_PROMPTS = [
-  'Does Pro include SOC 2 audit logs?',
-  'How do I verify webhooks?',
-  'What is your hardware warranty?',
-];
-
 export function TestVoiceAgentModal() {
-  const { agents, documents, testModalAgentId, closeTestModal, showToast } = useVoxly();
+  const { agents, documents, testModalAgentId, closeTestModal, testAgentQuery, showToast } = useVoxly();
   const [activeAgentId, setActiveAgentId] = useState(testModalAgentId || agents[0]?.id);
   const [question, setQuestion] = useState('');
   const [stage, setStage] = useState('idle'); // idle | listening | retrieving | speaking | error
@@ -114,54 +108,48 @@ export function TestVoiceAgentModal() {
     }
   };
 
-  const runVoiceQuery = (rawPrompt) => {
+  const runVoiceQuery = async (rawPrompt) => {
     const query = rawPrompt.trim();
-    if (!query || stage === 'retrieving') return;
+    if (!query || stage === 'retrieving' || !activeAgent) return;
     setQuestion('');
     setTranscript((prev) => [...prev, { role: 'user', text: query }]);
     setStage('retrieving');
 
-    const normalized = query.toLowerCase();
-    const match = MOCK_QA_KNOWLEDGE.find((item) =>
-      item.keywords.some((kw) => normalized.includes(kw))
-    );
-
-    setTimeout(() => {
-      if (match) {
-        const totalMs =
-          match.latency.stt + match.latency.rag + match.latency.llm + match.latency.tts;
-        setTranscript((prev) => [
-          ...prev,
-          {
-            role: 'agent',
-            text: match.answer,
-            source: match.source,
-            confidence: match.confidence,
-            latencyMs: totalMs,
-            stages: match.latency,
-          },
-        ]);
-        setStage('speaking');
-        speakResponse(match.answer);
-        setTimeout(() => setStage((curr) => (curr === 'speaking' ? 'idle' : curr)), 2600);
-      } else {
-        const fallback =
-          "I couldn't find verified details for that in the assigned Knowledge Base PDFs. Would you like me to route your question to our support team?";
-        setTranscript((prev) => [
-          ...prev,
-          {
-            role: 'agent',
-            text: fallback,
-            source: 'Grounded fallback (no matching PDF chunk)',
-            confidence: 42,
-            latencyMs: 365,
-          },
-        ]);
-        setStage('speaking');
-        speakResponse(fallback);
-        setTimeout(() => setStage((curr) => (curr === 'speaking' ? 'idle' : curr)), 2200);
-      }
-    }, 520);
+    try {
+      const res = await testAgentQuery(activeAgent.id, query);
+      const answer =
+        res?.answer ||
+        res?.reply ||
+        "I couldn't find verified details for that in the assigned Knowledge Base PDFs.";
+      setTranscript((prev) => [
+        ...prev,
+        {
+          role: 'agent',
+          text: answer,
+          source: res?.source || 'Knowledge Base RAG',
+          confidence: res?.confidence ?? null,
+          latencyMs: res?.latencyMs ?? null,
+          stages: res?.latency || null,
+        },
+      ]);
+      setStage('speaking');
+      speakResponse(answer);
+      setTimeout(() => setStage((curr) => (curr === 'speaking' ? 'idle' : curr)), 2600);
+    } catch (err) {
+      const msg =
+        err?.message ||
+        'Backend API is not connected. Set VITE_API_BASE_URL to test live voice RAG responses.';
+      setTranscript((prev) => [
+        ...prev,
+        {
+          role: 'agent',
+          text: msg,
+          source: 'Backend connection required',
+          latencyMs: null,
+        },
+      ]);
+      setStage('idle');
+    }
   };
 
   const handleMicToggle = () => {
@@ -356,21 +344,7 @@ export function TestVoiceAgentModal() {
           ))}
         </div>
 
-        {/* Quick Sample Prompts */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {SAMPLE_PROMPTS.map((sample) => (
-            <button
-              key={sample}
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => runVoiceQuery(sample)}
-            >
-              {sample}
-            </button>
-          ))}
-        </div>
-
-        {/* Text Prompt Fallback */}
+        {/* Text Prompt Input */}
         <form
           onSubmit={(e) => {
             e.preventDefault();

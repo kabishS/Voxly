@@ -1,38 +1,51 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Clock,
   PhoneCall,
   ShieldCheck,
 } from 'lucide-react';
-import {
-  CALL_VOLUME_SERIES,
-  LATENCY_STAGE_BREAKDOWN,
-  RECENT_VOICE_SESSIONS,
-} from '../data/mockData';
 import { useVoxly } from '../context/VoxlyContext';
 import { AppShell } from '../components/AppShell';
 import { Badge, Button } from '../components/Buttons';
 import { LatencyBreakdownList, VoiceVolumeChart } from '../components/Charts';
 import { KpiCard } from '../components/DashboardCard';
 
+const EMPTY_SERIES = {
+  totalCalls: '0',
+  growth: '0%',
+  resolutionRate: '0%',
+  avgLatency: '—',
+  avgDuration: '0m 00s',
+  handoffRate: '0%',
+  bars: [],
+  latencyStages: [],
+  recentSessions: [],
+};
+
 export default function Analytics() {
-  const { agents } = useVoxly();
+  const { agents, analyticsByRange, fetchAnalytics } = useVoxly();
   const [range, setRange] = useState('30d');
   const [agentFilter, setAgentFilter] = useState('All');
   const [outcomeFilter, setOutcomeFilter] = useState('All');
 
-  const series = CALL_VOLUME_SERIES[range] || CALL_VOLUME_SERIES['30d'];
+  useEffect(() => {
+    fetchAnalytics(range);
+  }, [fetchAnalytics, range]);
+
+  const series = analyticsByRange[range] || EMPTY_SERIES;
+  const sessions = series.recentSessions || [];
+  const latencyStages = series.latencyStages || [];
 
   const filteredSessions = useMemo(() => {
-    return RECENT_VOICE_SESSIONS.filter((ses) => {
+    return sessions.filter((ses) => {
       const matchesAgent = agentFilter === 'All' || ses.agentId === agentFilter;
       const matchesOutcome = outcomeFilter === 'All' || ses.outcome === outcomeFilter;
       return matchesAgent && matchesOutcome;
     });
-  }, [agentFilter, outcomeFilter]);
+  }, [sessions, agentFilter, outcomeFilter]);
 
-  const handoffRate = range === '7d' ? '5.2%' : range === '90d' ? '6.5%' : '5.8%';
+  const handoffRate = series.handoffRate || '0%';
 
   return (
     <AppShell title="Analytics">
@@ -128,7 +141,7 @@ export default function Analytics() {
               <Activity size={18} />
             </span>
           </div>
-          <LatencyBreakdownList stages={LATENCY_STAGE_BREAKDOWN} />
+          <LatencyBreakdownList stages={latencyStages} />
         </article>
       </section>
 
@@ -163,18 +176,22 @@ export default function Analytics() {
         {filteredSessions.length === 0 ? (
           <div className="empty-state">
             <p className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-              No sessions match the selected filters
+              {sessions.length === 0
+                ? 'No voice sessions recorded yet'
+                : 'No sessions match the selected filters'}
             </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setAgentFilter('All');
-                setOutcomeFilter('All');
-              }}
-            >
-              Reset filters
-            </Button>
+            {sessions.length > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setAgentFilter('All');
+                  setOutcomeFilter('All');
+                }}
+              >
+                Reset filters
+              </Button>
+            )}
           </div>
         ) : (
           <div className="table-wrap">

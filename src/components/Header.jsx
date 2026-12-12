@@ -5,7 +5,7 @@ import { useVoxly } from '../context/VoxlyContext';
 import { Badge, Button, ThemeToggleButton } from './Buttons';
 
 export function Header({ title, onOpenMobileMenu }) {
-  const { primaryAgent, user, workspace, openTestModal, openUploadModal } = useVoxly();
+  const { primaryAgent, user, workspace, openTestModal, openUploadModal, signOutUser } = useVoxly();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
@@ -45,13 +45,15 @@ export function Header({ title, onOpenMobileMenu }) {
           {title}
         </h1>
 
-        <Badge
-          tone="info"
-          className="hide-sm"
-          icon={<AudioLines size={14} aria-hidden="true" />}
-        >
-          Live • {primaryAgent?.shortName || 'Aria-v2'}
-        </Badge>
+        {primaryAgent && (
+          <Badge
+            tone="info"
+            className="hide-sm"
+            icon={<AudioLines size={14} aria-hidden="true" />}
+          >
+            {primaryAgent.status === 'Live' ? 'Live' : primaryAgent.status} • {primaryAgent.shortName}
+          </Badge>
+        )}
       </div>
 
       <div className="app-header-right">
@@ -68,6 +70,7 @@ export function Header({ title, onOpenMobileMenu }) {
 
         <Button
           variant="primary"
+          disabled={!primaryAgent}
           onClick={() => openTestModal(primaryAgent?.id)}
         >
           <Mic size={16} aria-hidden="true" />
@@ -78,20 +81,20 @@ export function Header({ title, onOpenMobileMenu }) {
           <button
             type="button"
             className="user-avatar-btn"
-            aria-label={`${user.name} account menu`}
+            aria-label={`${user?.name || 'Account'} menu`}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
           >
-            {user.initials}
+            {user?.initials || 'VX'}
           </button>
 
           {menuOpen && (
             <div className="dropdown-menu" role="menu">
               <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--color-outline-faint)', marginBottom: 4 }}>
                 <div className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
-                  {user.name}
+                  {user?.name || 'Guest'}
                 </div>
-                <div className="text-body-sm muted-text">{user.email}</div>
+                <div className="text-body-sm muted-text">{user?.email || 'Not signed in'}</div>
                 <div className="text-label-sm primary-text" style={{ marginTop: 2 }}>
                   {workspace.shortName} • {workspace.plan}
                 </div>

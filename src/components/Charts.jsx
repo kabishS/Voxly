@@ -2,6 +2,17 @@ import React, { useState } from 'react';
 
 export function VoiceVolumeChart({ data }) {
   const [hoveredIdx, setHoveredIdx] = useState(null);
+  const bars = data?.bars || [];
+
+  if (bars.length === 0) {
+    return (
+      <div className="empty-state" style={{ minHeight: 200 }}>
+        <p className="text-body-md muted-text">
+          No call volume telemetry recorded for this timeframe yet.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="stack-sm">
@@ -35,7 +46,7 @@ export function VoiceVolumeChart({ data }) {
       </div>
 
       <div className="chart-container" role="img" aria-label="Voice call volume bar chart">
-        {data.bars.map((bar, idx) => {
+        {bars.map((bar, idx) => {
           const isHovered = hoveredIdx === idx;
           return (
             <div
@@ -74,7 +85,17 @@ export function VoiceVolumeChart({ data }) {
   );
 }
 
-export function LatencyBreakdownList({ stages }) {
+export function LatencyBreakdownList({ stages = [] }) {
+  if (stages.length === 0) {
+    return (
+      <div className="empty-state" style={{ minHeight: 160 }}>
+        <p className="text-body-md muted-text">
+          Stage latency metrics will appear after your first voice session.
+        </p>
+      </div>
+    );
+  }
+
   const totalMs = stages.reduce((sum, s) => sum + s.ms, 0);
   return (
     <div className="stack-md">

@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { AudioLines, Check, Mic, Volume2, X } from 'lucide-react';
-import { NEURAL_VOICES } from '../data/mockData';
+import { NEURAL_VOICES } from '../data/voices';
 import { useVoxly } from '../context/VoxlyContext';
 import { AppShell } from '../components/AppShell';
 import { Button } from '../components/Buttons';
 import { WaveformBars } from '../components/VoxlyLogo';
 
 export default function VoiceStudio() {
-  const { agents, selectedAgentId, setSelectedAgentId, updateAgent, showToast, openTestModal } = useVoxly();
+  const { agents, workspace, selectedAgentId, setSelectedAgentId, updateAgent, showToast, openTestModal } = useVoxly();
 
   const activeAgent = agents.find((a) => a.id === selectedAgentId) || agents[0];
 
@@ -77,6 +77,22 @@ export default function VoiceStudio() {
   };
 
   const selectedVoice = NEURAL_VOICES.find((v) => v.id === draft.voiceId) || NEURAL_VOICES[0];
+
+  if (!activeAgent) {
+    return (
+      <AppShell title="Voice studio">
+        <div className="vox-card empty-state" style={{ minHeight: 280 }}>
+          <AudioLines size={30} className="primary-text" aria-hidden="true" />
+          <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+            No voice agent selected
+          </h2>
+          <p className="text-body-md muted-text">
+            Create an AI Voice Agent first to customize its neural voice, speaking speed, and widget appearance.
+          </p>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell title="Voice studio">
@@ -300,7 +316,7 @@ export default function VoiceStudio() {
                   </span>
                   <div className="stack-xs">
                     <span className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-                      {activeAgent?.name.split('—')[0].trim()} • Acme Cloud
+                      {activeAgent?.name.split('—')[0].trim()} • {workspace.shortName}
                     </span>
                     <span className="text-body-sm" style={{ color: 'var(--color-success)' }}>
                       Listening • {selectedVoice.name} ({Number(draft.speakingSpeed).toFixed(2)}x)

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Copy, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
@@ -16,13 +16,22 @@ export default function Settings() {
   const [webhookUrl, setWebhookUrl] = useState(workspace.webhookUrl);
   const [profileErrors, setProfileErrors] = useState({});
 
+  useEffect(() => {
+    setOrgName(workspace.name || '');
+    setFallbackEmail(workspace.fallbackEmail || '');
+    setTimezone(workspace.timezone || 'UTC');
+    setWebhookUrl(workspace.webhookUrl || '');
+  }, [workspace.name, workspace.fallbackEmail, workspace.timezone, workspace.webhookUrl]);
+
   const [revealKey, setRevealKey] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
   const [rotateOpen, setRotateOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
-  const maskedKey = `${workspace.apiKey.slice(0, 12)}••••••••••••${workspace.apiKey.slice(-4)}`;
+  const maskedKey = workspace.apiKey
+    ? `${workspace.apiKey.slice(0, 12)}••••••••••••${workspace.apiKey.slice(-4)}`
+    : 'Not generated yet';
 
   const handleSaveProfile = (e) => {
     e.preventDefault();

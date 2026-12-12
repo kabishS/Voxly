@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Check,
   Copy,
   FileText,
   Gauge,
+  Headphones,
   PhoneCall,
   Plus,
   ShieldCheck,
 } from 'lucide-react';
-import { CALL_VOLUME_SERIES } from '../data/mockData';
 import { useVoxly } from '../context/VoxlyContext';
 import { AppShell } from '../components/AppShell';
 import { Badge, Button, SwitchToggle } from '../components/Buttons';
@@ -17,11 +17,24 @@ import { VoiceVolumeChart } from '../components/Charts';
 import { KpiCard } from '../components/DashboardCard';
 import { WaveformBars } from '../components/VoxlyLogo';
 
+const EMPTY_SERIES = {
+  totalCalls: '0',
+  growth: '0%',
+  resolutionRate: '0%',
+  avgLatency: '—',
+  peakTraffic: '—',
+  avgDuration: '0m 00s',
+  callerCsat: '—',
+  bars: [],
+};
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const {
     primaryAgent,
     documents,
+    analyticsByRange,
+    fetchAnalytics,
     updateAgent,
     setSelectedAgentId,
     openUploadModal,
@@ -31,7 +44,11 @@ export default function Dashboard() {
   const [range, setRange] = useState('30d');
   const [copiedId, setCopiedId] = useState(false);
 
-  const series = CALL_VOLUME_SERIES[range] || CALL_VOLUME_SERIES['30d'];
+  useEffect(() => {
+    fetchAnalytics(range);
+  }, [fetchAnalytics, range]);
+
+  const series = analyticsByRange[range] || EMPTY_SERIES;
   const featuredDocs = documents.slice(0, 5);
 
   const handleCopyEmbedId = () => {
@@ -57,7 +74,6 @@ export default function Dashboard() {
           title="AI resolution rate"
           subtitle="Resolved without human handoff"
           value={series.resolutionRate}
-          delta="+3.1%"
           icon={<ShieldCheck size={20} />}
         />
         <KpiCard
@@ -124,7 +140,7 @@ export default function Dashboard() {
         </article>
 
         {/* Right 5 cols: Live Voice Agent Status & Quick Settings */}
-        {primaryAgent && (
+        {primaryAgent ? (
           <article className="vox-card" style={{ justifyContent: 'space-between', gap: 'var(--gutter-md)' }}>
             <div className="stack-md">
               <header className="flex-between">
@@ -148,7 +164,7 @@ export default function Dashboard() {
                 <SwitchToggle
                   id="dash-toggle-widget"
                   label="Website voice widget"
-                  description={`Live on ${primaryAgent.domain}`}
+                  description={primaryAgent.domain ? `Live on ${primaryAgent.domain}` : 'Not assigned to a domain yet'}
                   checked={primaryAgent.websiteWidget}
                   onChange={(next) =>
                     updateAgent(
@@ -203,6 +219,22 @@ export default function Dashboard() {
               </Button>
             </footer>
           </article>
+        ) : (
+          <article className="vox-card empty-state" style={{ justifyContent: 'center', gap: 'var(--gutter-md)' }}>
+            <Headphones size={28} className="primary-text" aria-hidden="true" />
+            <div className="stack-xs" style={{ textAlign: 'center' }}>
+              <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+                No voice agents yet
+              </h2>
+              <p className="text-body-sm muted-text">
+                Create your first AI Voice Agent to configure voice persona, widget embed, and PDF memory.
+              </p>
+            </div>
+            <Button variant="primary" onClick={() => navigate('/voice-agents')}>
+              <Plus size={16} aria-hidden="true" />
+              <span>Create voice agent</span>
+            </Button>
+          </article>
         )}
       </section>
 
@@ -228,54 +260,70 @@ export default function Dashboard() {
           </div>
         </header>
 
-        <div className="table-wrap">
-          <table className="vox-table">
-            <thead>
-              <tr>
-                <th scope="col">Document</th>
-                <th scope="col">Category</th>
-                <th scope="col">Chunks</th>
-                <th scope="col">Size</th>
-                <th scope="col">Updated</th>
-                <th scope="col">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {featuredDocs.map((doc) => (
-                <tr key={doc.id}>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <FileText size={17} className="primary-text" aria-hidden="true" />
-                      <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
-                        {doc.fileName}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <span className="text-body-md">{doc.category}</span>
-                  </td>
-                  <td className="tabular-nums">
-                    <span className="text-body-md">{doc.chunks}</span>
-                  </td>
-                  <td className="tabular-nums">
-                    <span className="text-body-md">{doc.sizeLabel}</span>
-                  </td>
-                  <td className="tabular-nums">
-                    <span className="text-body-md">{doc.updatedAt}</span>
-                  </td>
-                  <td>
-                    <Badge
-                      tone={doc.status === 'Indexed' ? 'success' : doc.status === 'Chunking' ? 'warning' : 'error'}
-                      dot
-                    >
-                      {doc.status}
-                    </Badge>
-                  </td>
+        {featuredDocs.length === 0 ? (
+          <div className="empty-state">
+            <FileText size={26} className="muted-text" aria-hidden="true" />
+            <p className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+              No knowledge base PDFs uploaded yet
+            </p>
+            <p className="text-body-sm muted-text">
+              Upload your product docs, FAQs, or policy PDFs so your voice agents can answer with grounded citations.
+            </p>
+            <Button variant="secondary" size="sm" onClick={openUploadModal}>
+              <Plus size={15} aria-hidden="true" />
+              <span>Upload first PDF</span>
+            </Button>
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="vox-table">
+              <thead>
+                <tr>
+                  <th scope="col">Document</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Chunks</th>
+                  <th scope="col">Size</th>
+                  <th scope="col">Updated</th>
+                  <th scope="col">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {featuredDocs.map((doc) => (
+                  <tr key={doc.id}>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <FileText size={17} className="primary-text" aria-hidden="true" />
+                        <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
+                          {doc.fileName}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="text-body-md">{doc.category}</span>
+                    </td>
+                    <td className="tabular-nums">
+                      <span className="text-body-md">{doc.chunks}</span>
+                    </td>
+                    <td className="tabular-nums">
+                      <span className="text-body-md">{doc.sizeLabel}</span>
+                    </td>
+                    <td className="tabular-nums">
+                      <span className="text-body-md">{doc.updatedAt}</span>
+                    </td>
+                    <td>
+                      <Badge
+                        tone={doc.status === 'Indexed' ? 'success' : doc.status === 'Chunking' ? 'warning' : 'error'}
+                        dot
+                      >
+                        {doc.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </AppShell>
   );

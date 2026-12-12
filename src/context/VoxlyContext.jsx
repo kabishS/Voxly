@@ -1,14 +1,39 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import {
-  INITIAL_AGENTS,
-  INITIAL_DOCUMENTS,
-  INITIAL_USER,
-  INITIAL_WORKSPACE,
-  NEURAL_VOICES,
-} from '../data/mockData';
-import { isApiConfigured } from '../services/api';
+import { NEURAL_VOICES } from '../data/voices';
+import { isApiConfigured, voxlyApi } from '../services/api';
 
 const VoxlyContext = createContext(null);
+
+const EMPTY_WORKSPACE = {
+  businessId: '',
+  name: '',
+  shortName: 'Workspace',
+  plan: 'Starter',
+  fallbackEmail: '',
+  timezone: 'UTC',
+  usedVoiceMinutes: 0,
+  maxVoiceMinutes: 100,
+  agentLimit: 1,
+  storeTranscripts: true,
+  piiRedaction: true,
+  apiKey: '',
+  webhookUrl: '',
+  allowedDomains: [],
+};
+
+const EMPTY_ANALYTICS = {
+  totalCalls: '0',
+  growth: '0%',
+  resolutionRate: '0%',
+  avgLatency: '—',
+  peakTraffic: '—',
+  avgDuration: '0m 00s',
+  callerCsat: '—',
+  handoffRate: '0%',
+  bars: [],
+  latencyStages: [],
+  recentSessions: [],
+};
 
 export function VoxlyProvider({ children }) {
   const [theme, setTheme] = useState(() => {
@@ -19,11 +44,13 @@ export function VoxlyProvider({ children }) {
     }
   });
 
-  const [user, setUser] = useState(INITIAL_USER);
-  const [workspace, setWorkspace] = useState(INITIAL_WORKSPACE);
-  const [agents, setAgents] = useState(INITIAL_AGENTS);
-  const [documents, setDocuments] = useState(INITIAL_DOCUMENTS);
-  const [selectedAgentId, setSelectedAgentId] = useState(INITIAL_AGENTS[0].id);
+  const [user, setUser] = useState(null);
+  const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
+  const [agents, setAgents] = useState([]);
+  const [documents, setDocuments] = useState([]);
+  const [selectedAgentId, setSelectedAgentId] = useState(null);
+  const [analyticsByRange, setAnalyticsByRange] = useState({});
+  const [loading, setLoading] = useState(() => isApiConfigured());
 
   // Global modal triggers (available from Top Header on every dashboard page)
   const [testModalAgentId, setTestModalAgentId] = useState(null);
@@ -55,6 +82,79 @@ export function VoxlyProvider({ children }) {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
+  const refreshWorkspaceData = useCallback(async () => {
+    if (!isApiConfigured()) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const [meRes, bizRes, agentsRes] = await Promise.allSettled([
+        voxlyApi.auth.me(),
+        voxlyApi.business.get(),
+        voxlyApi.agents.list(),
+      ]);
+
+      if (meRes.status === 'fulfilled' && meRes.value) {
+        const u = meRes.value.user || meRes.value;
+        setUser(u);
+      }
+
+      if (bizRes.status === 'fulfilled' && bizRes.value) {
+        const b = bizRes.value.business || bizRes.value;
+        setWorkspace({ ...EMPTY_WORKSPACE, ...b });
+      }
+
+      if (agentsRes.status === 'fulfilled' && agentsRes.value) {
+        const agentList = Array.isArray(agentsRes.value)
+          ? agentsRes.value
+          : agentsRes.value.agents || [];
+        setAgents(agentList);
+        setSelectedAgentId((prev) => prev || agentList[0]?.id || null);
+
+        if (agentList.length > 0) {
+          const docResults = await Promise.allSettled(
+            agentList.map((a) => voxlyApi.documents.list(a.id))
+          );
+          const mergedDocs = docResults.flatMap((res) => {
+            if (res.status !== 'fulfilled' || !res.value) return [];
+            return Array.isArray(res.value) ? res.value : res.value.documents || [];
+          });
+          setDocuments(mergedDocs);
+        } else {
+          setDocuments([]);
+        }
+      }
+    } catch (err) {
+      showToast(err.message || 'Failed to load workspace data', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    refreshWorkspaceData();
+  }, [refreshWorkspaceData]);
+
+  const fetchAnalytics = useCallback(
+    async (range = '30d') => {
+      if (!isApiConfigured()) {
+        return EMPTY_ANALYTICS;
+      }
+      try {
+        const data = await voxlyApi.analytics.overview(range);
+        const normalized = { ...EMPTY_ANALYTICS, ...(data || {}) };
+        setAnalyticsByRange((prev) => ({ ...prev, [range]: normalized }));
+        return normalized;
+      } catch (err) {
+        showToast(err.message || 'Failed to load analytics', 'error');
+        return EMPTY_ANALYTICS;
+      }
+    },
+    [showToast]
+  );
+
   const primaryAgent = useMemo(() => {
     return agents.find((a) => a.status === 'Live') || agents[0] || null;
   }, [agents]);
@@ -66,11 +166,16 @@ export function VoxlyProvider({ children }) {
 
   // Agent Actions
   const createAgent = useCallback(
-    (payload) => {
+    async (payload) => {
       const voice = NEURAL_VOICES.find((v) => v.id === payload.voiceId) || NEURAL_VOICES[0];
-      const slug = payload.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 10) || 'agent';
-      const newAgent = {
-        id: `agt_${slug}_${Math.random().toString(16).slice(2, 8)}`,
+      const slug =
+        payload.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_|_$/g, '')
+          .slice(0, 10) || 'agent';
+
+      const agentBody = {
         name: payload.name.trim(),
         shortName: `${payload.name.trim().split(' ')[0]}-v1`,
         voiceId: voice.id,
@@ -79,11 +184,11 @@ export function VoxlyProvider({ children }) {
         status: payload.publishNow ? 'Live' : 'Draft',
         calls30d: 0,
         resolutionRate: 0,
-        avgLatencyMs: 405,
+        avgLatencyMs: 0,
         description: payload.description.trim(),
         greeting:
           payload.greeting?.trim() ||
-          `Hi, I'm ${payload.name.trim().split(' ')[0]} from ${workspace.shortName}. How can I help you today?`,
+          `Hi, I'm ${payload.name.trim().split(' ')[0]}${workspace.shortName ? ` from ${workspace.shortName}` : ''}. How can I help you today?`,
         speakingSpeed: 1.0,
         turnTakingPauseMs: 450,
         buttonLabel: 'Talk to Support',
@@ -93,8 +198,27 @@ export function VoxlyProvider({ children }) {
         bargeIn: true,
         humanHandoff: true,
         handoffConfidence: 70,
-        domain: payload.domain?.trim() || workspace.allowedDomains[0] || 'app.acmecloud.io',
+        domain: payload.domain?.trim() || workspace.allowedDomains[0] || '',
         verifiedAt: payload.publishNow ? 'Just now' : 'Not installed',
+      };
+
+      if (isApiConfigured()) {
+        try {
+          const created = await voxlyApi.agents.create(agentBody);
+          const newAgent = created?.agent || created;
+          setAgents((prev) => [newAgent, ...prev]);
+          setSelectedAgentId(newAgent.id);
+          showToast(`Created Voice Agent "${newAgent.name}"`);
+          return newAgent;
+        } catch (err) {
+          showToast(err.message || 'Failed to create agent', 'error');
+          throw err;
+        }
+      }
+
+      const newAgent = {
+        id: `agt_${slug}_${Math.random().toString(16).slice(2, 8)}`,
+        ...agentBody,
       };
       setAgents((prev) => [newAgent, ...prev]);
       setSelectedAgentId(newAgent.id);
@@ -105,7 +229,16 @@ export function VoxlyProvider({ children }) {
   );
 
   const updateAgent = useCallback(
-    (agentId, patch, toastMessage) => {
+    async (agentId, patch, toastMessage) => {
+      if (isApiConfigured()) {
+        try {
+          await voxlyApi.agents.update(agentId, patch);
+        } catch (err) {
+          showToast(err.message || 'Failed to update agent', 'error');
+          return;
+        }
+      }
+
       setAgents((prev) =>
         prev.map((agent) => {
           if (agent.id !== agentId) return agent;
@@ -125,11 +258,20 @@ export function VoxlyProvider({ children }) {
   );
 
   const deleteAgent = useCallback(
-    (agentId) => {
+    async (agentId) => {
+      if (isApiConfigured()) {
+        try {
+          await voxlyApi.agents.remove(agentId);
+        } catch (err) {
+          showToast(err.message || 'Failed to delete agent', 'error');
+          return;
+        }
+      }
+
       setAgents((prev) => {
         const next = prev.filter((a) => a.id !== agentId);
-        if (selectedAgentId === agentId && next[0]) {
-          setSelectedAgentId(next[0].id);
+        if (selectedAgentId === agentId) {
+          setSelectedAgentId(next[0]?.id || null);
         }
         return next;
       });
@@ -140,7 +282,7 @@ export function VoxlyProvider({ children }) {
 
   // Document Actions
   const uploadDocuments = useCallback(
-    (files, agentId, category = 'Help & FAQs') => {
+    async (files, agentId, category = 'Help & FAQs') => {
       const validFiles = [];
       const errors = [];
 
@@ -162,71 +304,82 @@ export function VoxlyProvider({ children }) {
         return { added: 0, errors };
       }
 
+      const targetAgentId = agentId || primaryAgent?.id || '';
+
+      if (isApiConfigured()) {
+        if (!targetAgentId) {
+          return { added: 0, errors: ['Create a Voice Agent before uploading PDFs.'] };
+        }
+        const uploadedDocs = [];
+        for (const file of validFiles) {
+          const formData = new FormData();
+          formData.append('file', file);
+          formData.append('category', category);
+          try {
+            const res = await voxlyApi.documents.upload(targetAgentId, formData);
+            const doc = res?.document || res;
+            if (doc) uploadedDocs.push(doc);
+          } catch (err) {
+            errors.push(`${file.name}: ${err.message || 'Upload failed'}`);
+          }
+        }
+        if (uploadedDocs.length > 0) {
+          setDocuments((prev) => [...uploadedDocs, ...prev]);
+          showToast(
+            `Uploaded ${uploadedDocs.length} PDF${uploadedDocs.length > 1 ? 's' : ''} for indexing`
+          );
+        }
+        return { added: uploadedDocs.length, errors };
+      }
+
       const newDocs = validFiles.map((file, idx) => {
         const kb = file.size / 1024;
-        const sizeLabel = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(12, Math.round(kb))} KB`;
-        const estChunks = Math.max(18, Math.min(260, Math.round((file.size || 250000) / 18000)));
+        const sizeLabel =
+          kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`;
         return {
           id: `doc_${Date.now()}_${idx}`,
           fileName: file.name,
           category,
-          agentId: agentId || primaryAgent?.id || 'agt_aria_9f3c2a1b',
-          chunks: estChunks,
+          agentId: targetAgentId,
+          chunks: 0,
           sizeLabel,
-          sizeBytes: file.size || 250000,
+          sizeBytes: file.size || 0,
           updatedAt: 'Just now',
-          status: 'Chunking',
-          progress: 24,
+          status: 'Queued',
+          progress: 0,
         };
       });
 
       setDocuments((prev) => [...newDocs, ...prev]);
       showToast(
-        `Queued ${newDocs.length} PDF${newDocs.length > 1 ? 's' : ''} for vector indexing`
+        `Queued ${newDocs.length} PDF${newDocs.length > 1 ? 's' : ''} (connect backend to index)`
       );
-
-      // Simulate realistic ingestion steps in local preview mode
-      newDocs.forEach((doc) => {
-        setTimeout(() => {
-          setDocuments((prev) =>
-            prev.map((item) =>
-              item.id === doc.id ? { ...item, progress: 72, status: 'Chunking' } : item
-            )
-          );
-        }, 700);
-        setTimeout(() => {
-          setDocuments((prev) =>
-            prev.map((item) =>
-              item.id === doc.id
-                ? { ...item, progress: 100, status: 'Indexed', updatedAt: 'Just now' }
-                : item
-            )
-          );
-          showToast(`${doc.fileName} indexed (${doc.chunks} chunks)`);
-        }, 1600);
-      });
-
       return { added: newDocs.length, errors };
     },
     [primaryAgent, showToast]
   );
 
   const reprocessDocument = useCallback(
-    (docId) => {
-      setDocuments((prev) =>
-        prev.map((doc) =>
-          doc.id === docId ? { ...doc, status: 'Chunking', progress: 35, updatedAt: 'Just now' } : doc
-        )
-      );
-      showToast('Re-indexing PDF chunks...');
-      setTimeout(() => {
-        setDocuments((prev) =>
-          prev.map((doc) =>
-            doc.id === docId ? { ...doc, status: 'Indexed', progress: 100, updatedAt: 'Just now' } : doc
-          )
-        );
-        showToast('Document re-indexed into vector memory');
-      }, 1100);
+    async (docId) => {
+      if (isApiConfigured()) {
+        try {
+          const res = await voxlyApi.documents.reprocess(docId);
+          const updated = res?.document || res;
+          setDocuments((prev) =>
+            prev.map((doc) =>
+              doc.id === docId
+                ? { ...doc, ...(updated || {}), status: 'Chunking', updatedAt: 'Just now' }
+                : doc
+            )
+          );
+          showToast('Re-indexing PDF chunks...');
+          return;
+        } catch (err) {
+          showToast(err.message || 'Failed to reprocess document', 'error');
+          return;
+        }
+      }
+      showToast('Connect backend API to reprocess PDF chunks');
     },
     [showToast]
   );
@@ -242,7 +395,15 @@ export function VoxlyProvider({ children }) {
   );
 
   const deleteDocument = useCallback(
-    (docId) => {
+    async (docId) => {
+      if (isApiConfigured()) {
+        try {
+          await voxlyApi.documents.remove(docId);
+        } catch (err) {
+          showToast(err.message || 'Failed to remove document', 'error');
+          return;
+        }
+      }
       setDocuments((prev) => prev.filter((doc) => doc.id !== docId));
       showToast('Document removed from Knowledge Base');
     },
@@ -251,25 +412,61 @@ export function VoxlyProvider({ children }) {
 
   // Workspace Actions
   const updateWorkspace = useCallback(
-    (patch, toastMessage) => {
+    async (patch, toastMessage) => {
+      if (isApiConfigured()) {
+        try {
+          const res = await voxlyApi.business.update(patch);
+          const updated = res?.business || res;
+          setWorkspace((prev) => ({ ...prev, ...(updated || patch) }));
+          if (toastMessage) showToast(toastMessage);
+          return;
+        } catch (err) {
+          showToast(err.message || 'Failed to update workspace', 'error');
+          return;
+        }
+      }
       setWorkspace((prev) => ({ ...prev, ...patch }));
       if (toastMessage) showToast(toastMessage);
     },
     [showToast]
   );
 
-  const rotateApiKey = useCallback(() => {
-    const suffix = Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
-    const nextKey = `vx_live_${suffix.slice(0, 20)}`;
-    setWorkspace((prev) => ({ ...prev, apiKey: nextKey }));
-    showToast('New live secret key generated');
-    return nextKey;
+  const rotateApiKey = useCallback(async () => {
+    if (isApiConfigured()) {
+      try {
+        const res = await voxlyApi.business.update({ rotateApiKey: true });
+        const nextKey = res?.apiKey || res?.business?.apiKey || '';
+        setWorkspace((prev) => ({ ...prev, apiKey: nextKey }));
+        showToast('New live secret key generated');
+        return nextKey;
+      } catch (err) {
+        showToast(err.message || 'Failed to rotate API key', 'error');
+        return '';
+      }
+    }
+    showToast('Connect backend API to generate and rotate live secret keys');
+    return '';
   }, [showToast]);
 
-  const signInDemoUser = useCallback(
-    ({ email, companyName }) => {
-      const cleanEmail = email?.trim() || 'sarah@acmecloud.io';
-      const localPart = cleanEmail.split('@')[0] || 'Sarah';
+  const authenticateUser = useCallback(
+    async ({ mode, email, password, companyName }) => {
+      const cleanEmail = email?.trim() || '';
+      if (isApiConfigured()) {
+        const res =
+          mode === 'signup'
+            ? await voxlyApi.auth.register({
+                email: cleanEmail,
+                password,
+                companyName: companyName?.trim(),
+              })
+            : await voxlyApi.auth.login({ email: cleanEmail, password });
+        if (res?.user) setUser(res.user);
+        await refreshWorkspaceData();
+        showToast(`Signed in as ${cleanEmail}`);
+        return res;
+      }
+
+      const localPart = cleanEmail.split('@')[0] || 'User';
       const formattedName = localPart
         .split(/[._-]+/)
         .filter(Boolean)
@@ -282,30 +479,57 @@ export function VoxlyProvider({ children }) {
         .slice(0, 2)
         .toUpperCase();
 
-      setUser((prev) => ({
-        ...prev,
+      setUser({
+        userId: `usr_${Date.now()}`,
         email: cleanEmail,
-        name: formattedName || prev.name,
-        initials: initials || prev.initials,
-      }));
+        name: formattedName || 'User',
+        initials: initials || 'U',
+        role: 'Business Owner',
+      });
 
       if (companyName && companyName.trim()) {
         setWorkspace((prev) => ({
           ...prev,
           name: companyName.trim(),
           shortName: companyName.trim().replace(/\s+(Inc\.|LLC|Ltd\.?)$/i, ''),
+          fallbackEmail: prev.fallbackEmail || cleanEmail,
         }));
       }
       showToast(`Workspace ready for ${cleanEmail}`);
+      return null;
     },
-    [showToast]
+    [refreshWorkspaceData, showToast]
   );
+
+  const signOutUser = useCallback(async () => {
+    if (isApiConfigured()) {
+      try {
+        await voxlyApi.auth.logout();
+      } catch {
+        // Proceed with local cleanup
+      }
+    }
+    setUser(null);
+    setWorkspace(EMPTY_WORKSPACE);
+    setAgents([]);
+    setDocuments([]);
+    setSelectedAgentId(null);
+    setAnalyticsByRange({});
+  }, []);
+
+  const testAgentQuery = useCallback(async (agentId, message) => {
+    if (!isApiConfigured()) {
+      throw new Error('Backend API is not configured. Set VITE_API_BASE_URL to test live RAG responses.');
+    }
+    return voxlyApi.agents.test(agentId, { message });
+  }, []);
 
   const value = {
     theme,
     setTheme,
     toggleTheme,
     isLiveApi: isApiConfigured(),
+    loading,
     user,
     workspace,
     agents,
@@ -314,6 +538,9 @@ export function VoxlyProvider({ children }) {
     setSelectedAgentId,
     primaryAgent,
     totalChunks,
+    analyticsByRange,
+    fetchAnalytics,
+    refreshWorkspaceData,
     createAgent,
     updateAgent,
     deleteAgent,
@@ -323,7 +550,9 @@ export function VoxlyProvider({ children }) {
     deleteDocument,
     updateWorkspace,
     rotateApiKey,
-    signInDemoUser,
+    authenticateUser,
+    signOutUser,
+    testAgentQuery,
     testModalAgentId,
     openTestModal: (agentId) =>
       setTestModalAgentId(agentId || primaryAgent?.id || agents[0]?.id || null),
