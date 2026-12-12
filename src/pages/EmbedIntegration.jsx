@@ -1,0 +1,299 @@
+import React, { useState } from 'react';
+import { Check, CheckCircle2, Copy, Globe, Plus, Trash2 } from 'lucide-react';
+import { useVoxly } from '../context/VoxlyContext';
+import { AppShell } from '../components/AppShell';
+import { Badge, Button } from '../components/Buttons';
+import { Modal } from '../components/Modals';
+
+export default function EmbedIntegration() {
+  const { agents, workspace, updateWorkspace, updateAgent, showToast } = useVoxly();
+  const [selectedId, setSelectedId] = useState(agents[0]?.id || '');
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [domainsOpen, setDomainsOpen] = useState(false);
+  const [newDomain, setNewDomain] = useState('');
+  const [domainError, setDomainError] = useState('');
+  const [guideModal, setGuideModal] = useState(null);
+
+  const agent = agents.find((a) => a.id === selectedId) || agents[0];
+
+  const embedSnippet = `<script
+  src="https://cdn.voxly.ai/widget/v2/voice-orb.js"
+  data-agent-id="${agent?.id || 'agt_aria_9f3c2a1b'}"
+  data-position="${agent?.screenPosition || 'bottom-right'}"
+  data-theme="${agent?.theme || 'cobalt'}"
+  async
+></script>`;
+
+  const handleCopySnippet = () => {
+    navigator.clipboard?.writeText(embedSnippet).catch(() => {});
+    setCopiedSnippet(true);
+    showToast('HTML embed snippet copied to clipboard');
+    setTimeout(() => setCopiedSnippet(false), 1800);
+  };
+
+  const handleVerify = () => {
+    if (!agent) return;
+    setVerifying(true);
+    setTimeout(() => {
+      setVerifying(false);
+      updateAgent(agent.id, { verifiedAt: 'Just now' });
+      showToast(`Widget verified live on ${agent.domain}`);
+    }, 650);
+  };
+
+  const handleAddDomain = (e) => {
+    e.preventDefault();
+    const cleaned = newDomain
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/.*$/, '');
+
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(cleaned)) {
+      setDomainError('Enter a valid hostname such as support.acmecloud.io');
+      return;
+    }
+    if (workspace.allowedDomains.includes(cleaned)) {
+      setDomainError('This hostname is already authorized.');
+      return;
+    }
+
+    setDomainError('');
+    updateWorkspace(
+      { allowedDomains: [...workspace.allowedDomains, cleaned] },
+      `Authorized ${cleaned}`
+    );
+    setNewDomain('');
+  };
+
+  const handleRemoveDomain = (domain) => {
+    updateWorkspace(
+      { allowedDomains: workspace.allowedDomains.filter((d) => d !== domain) },
+      `Removed ${domain}`
+    );
+  };
+
+  const guides = [
+    {
+      num: '01',
+      title: 'React & Next.js',
+      desc: 'Add the script inside your root layout using next/script with strategy="afterInteractive" so microphone permissions initialize cleanly.',
+      code: `import Script from 'next/script';
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <Script
+          src="https://cdn.voxly.ai/widget/v2/voice-orb.js"
+          data-agent-id="${agent?.id || 'agt_aria_9f3c2a1b'}"
+          data-position="${agent?.screenPosition || 'bottom-right'}"
+          strategy="afterInteractive"
+        />
+      </body>
+    </html>
+  );
+}`,
+    },
+    {
+      num: '02',
+      title: 'Webflow & WordPress',
+      desc: 'Open Site Settings → Custom Code → Footer Code, paste the Voxly snippet, and publish your site to activate the floating orb.',
+      code: `<!-- Paste into Webflow Footer Code or WordPress footer.php before </body> -->
+${embedSnippet}`,
+    },
+    {
+      num: '03',
+      title: 'Shopify Storefront',
+      desc: 'Go to Online Store → Themes → Edit Code → theme.liquid and paste the snippet above </body> for instant order & return voice help.',
+      code: `<!-- Paste in layout/theme.liquid right above </body> -->
+${embedSnippet}`,
+    },
+  ];
+
+  return (
+    <AppShell title="Embed & install">
+      {/* HTML Embed Snippet Card */}
+      <section className="vox-card stack-md">
+        <header className="flex-between flex-wrap">
+          <div className="stack-xs">
+            <h2 className="text-headline-sm" style={{ color: 'var(--color-on-surface)' }}>
+              HTML embed script
+            </h2>
+            <p className="text-body-md muted-text">
+              Paste this snippet right before the closing &lt;/body&gt; tag on any page
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <select
+              aria-label="Select Voice Agent for embed script"
+              className="field-select"
+              style={{ width: 'auto', padding: '8px 12px' }}
+              value={agent?.id || ''}
+              onChange={(e) => setSelectedId(e.target.value)}
+            >
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+
+            <Button variant="primary" onClick={handleCopySnippet}>
+              {copiedSnippet ? <Check size={16} /> : <Copy size={16} />}
+              <span>{copiedSnippet ? 'Copied to clipboard' : 'Copy HTML snippet'}</span>
+            </Button>
+          </div>
+        </header>
+
+        <pre className="code-block">
+          <code>{embedSnippet}</code>
+        </pre>
+
+        <div className="flex-between flex-wrap" style={{ paddingTop: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Badge tone={agent?.status === 'Live' ? 'success' : 'warning'} dot>
+              {agent?.status === 'Live'
+                ? `Verified active on ${agent?.domain} (last ping ${agent?.verifiedAt})`
+                : `Staged for ${agent?.domain} (publish agent to go live)`}
+            </Badge>
+          </div>
+          <Button variant="tertiary" size="sm" onClick={handleVerify} disabled={verifying}>
+            {verifying ? 'Pinging widget endpoint...' : 'Verify installation'}
+          </Button>
+        </div>
+      </section>
+
+      {/* Platform Integration Instructions */}
+      <section className="grid-3">
+        {guides.map((guide) => (
+          <article
+            key={guide.num}
+            className="vox-card"
+            style={{ justifyContent: 'space-between', gap: 'var(--gutter-md)' }}
+          >
+            <div className="stack-md">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span className="icon-box text-label-lg" style={{ width: 36, height: 36 }}>
+                  {guide.num}
+                </span>
+                <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+                  {guide.title}
+                </h3>
+              </div>
+              <p className="text-body-md muted-text">{guide.desc}</p>
+            </div>
+
+            <div>
+              <Button variant="tertiary" size="sm" onClick={() => setGuideModal(guide)}>
+                View integration example →
+              </Button>
+            </div>
+          </article>
+        ))}
+      </section>
+
+      {/* Allowed Domains */}
+      <section className="vox-card flex-between flex-wrap">
+        <div className="stack-xs">
+          <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+            Allowed embed domains
+          </h2>
+          <p className="text-body-md muted-text">
+            Restrict your voice widget to authorized hostnames:{' '}
+            {workspace.allowedDomains.length > 0
+              ? workspace.allowedDomains.join(', ')
+              : 'None configured'}
+          </p>
+        </div>
+
+        <Button variant="secondary" onClick={() => setDomainsOpen(true)}>
+          <Globe size={16} aria-hidden="true" />
+          <span>Manage domains</span>
+        </Button>
+      </section>
+
+      {/* Manage Domains Modal */}
+      <Modal
+        open={domainsOpen}
+        onClose={() => setDomainsOpen(false)}
+        title="Allowed embed domains"
+        subtitle="Only authorized origins can initialize your public Voice Agent widget."
+      >
+        <div className="stack-md">
+          <form onSubmit={handleAddDomain} style={{ display: 'flex', gap: 8 }}>
+            <input
+              type="text"
+              className="field-input"
+              placeholder="e.g. support.acmecloud.io"
+              value={newDomain}
+              onChange={(e) => setNewDomain(e.target.value)}
+              aria-label="New allowed domain"
+            />
+            <Button type="submit" variant="primary">
+              <Plus size={15} aria-hidden="true" />
+              <span>Add</span>
+            </Button>
+          </form>
+          {domainError && <p className="field-error">{domainError}</p>}
+
+          <div className="stack-sm">
+            {workspace.allowedDomains.length === 0 ? (
+              <p className="text-body-sm muted-text">No domains configured yet.</p>
+            ) : (
+              workspace.allowedDomains.map((domain) => (
+                <div key={domain} className="vox-subpanel flex-between">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <CheckCircle2 size={15} style={{ color: 'var(--color-success)' }} />
+                    <span className="text-mono-sm" style={{ color: 'var(--color-on-surface)' }}>
+                      {domain}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    aria-label={`Remove ${domain}`}
+                    onClick={() => handleRemoveDomain(domain)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </Modal>
+
+      {/* Framework Code Example Modal */}
+      <Modal
+        open={Boolean(guideModal)}
+        onClose={() => setGuideModal(null)}
+        large
+        title={guideModal?.title || ''}
+        subtitle={guideModal?.desc}
+      >
+        <pre className="code-block">
+          <code>{guideModal?.code}</code>
+        </pre>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              navigator.clipboard?.writeText(guideModal?.code || '').catch(() => {});
+              showToast('Example code copied');
+            }}
+          >
+            <Copy size={15} />
+            <span>Copy example</span>
+          </Button>
+          <Button variant="primary" onClick={() => setGuideModal(null)}>
+            Done
+          </Button>
+        </div>
+      </Modal>
+    </AppShell>
+  );
+}

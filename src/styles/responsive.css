@@ -1,0 +1,128 @@
+/* ==========================================================================
+   Voxly Design System — Responsive Breakpoints
+   Tested targets: 1440px, 1280px, 1024px, 768px, 425px, 375px
+   ========================================================================== */
+
+.desktop-only {
+  display: flex;
+}
+
+.mobile-only {
+  display: none;
+}
+
+.hide-sm {
+  display: inline-flex;
+}
+
+/* Tablet & Small Laptop (<= 1023px) */
+@media (max-width: 1023px) {
+  .app-sidebar.desktop-only {
+    display: none;
+  }
+
+  .mobile-only {
+    display: inline-flex;
+  }
+
+  .grid-split-7-5,
+  .grid-split-6-6,
+  .auth-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-aside {
+    padding: var(--gutter-lg);
+  }
+
+  .auth-main {
+    padding: var(--gutter-lg);
+  }
+
+  .app-workspace {
+    padding: var(--gutter-md) var(--gutter-lg);
+  }
+}
+
+/* Tablet Portrait & Large Mobile (<= 900px) */
+@media (max-width: 900px) {
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .site-nav-desktop {
+    display: none !important;
+  }
+}
+
+/* Mobile (<= 639px) */
+@media (max-width: 639px) {
+  .text-display-lg {
+    font-size: 32px;
+    line-height: 38px;
+    letter-spacing: -0.5px;
+  }
+
+  .text-headline-lg {
+    font-size: 26px;
+    line-height: 32px;
+    letter-spacing: -0.25px;
+  }
+
+  .hide-sm {
+    display: none !important;
+  }
+
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .site-container {
+    padding: 0 var(--gutter-md);
+  }
+
+  .app-header {
+    padding: 0 var(--gutter-md);
+    gap: var(--gutter-sm);
+  }
+
+  .app-header-left {
+    gap: var(--gutter-sm);
+  }
+
+  .app-header-right .btn {
+    padding: 7px 11px;
+    font-size: 13px;
+  }
+
+  .app-workspace {
+    padding: var(--gutter-md);
+    gap: var(--gutter-md);
+  }
+
+  .banner-info {
+    margin: var(--gutter-md) var(--gutter-md) 0;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .vox-card {
+    padding: var(--gutter-md);
+  }
+
+  .vox-table th,
+  .vox-table td {
+    padding: 12px 14px;
+  }
+
+  .landing-section {
+    padding: 40px 0;
+  }
+
+  .toast-banner {
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    max-width: none;
+  }
+}

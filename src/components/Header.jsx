@@ -1,0 +1,144 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AudioLines, ExternalLink, FileUp, LogOut, Menu, Mic, Settings } from 'lucide-react';
+import { useVoxly } from '../context/VoxlyContext';
+import { Badge, Button, ThemeToggleButton } from './Buttons';
+
+export function Header({ title, onOpenMobileMenu }) {
+  const { primaryAgent, user, workspace, openTestModal, openUploadModal } = useVoxly();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const handleOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [menuOpen]);
+
+  return (
+    <header className="app-header">
+      <div className="app-header-left">
+        <button
+          type="button"
+          className="btn-icon mobile-only"
+          aria-label="Open navigation menu"
+          onClick={onOpenMobileMenu}
+        >
+          <Menu size={20} aria-hidden="true" />
+        </button>
+
+        <h1
+          className="text-headline-sm"
+          style={{
+            color: 'var(--color-on-surface)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {title}
+        </h1>
+
+        <Badge
+          tone="info"
+          className="hide-sm"
+          icon={<AudioLines size={14} aria-hidden="true" />}
+        >
+          Live • {primaryAgent?.shortName || 'Aria-v2'}
+        </Badge>
+      </div>
+
+      <div className="app-header-right">
+        <ThemeToggleButton />
+
+        <Button
+          variant="secondary"
+          className="hide-sm"
+          onClick={openUploadModal}
+        >
+          <FileUp size={16} aria-hidden="true" />
+          <span>Upload PDF</span>
+        </Button>
+
+        <Button
+          variant="primary"
+          onClick={() => openTestModal(primaryAgent?.id)}
+        >
+          <Mic size={16} aria-hidden="true" />
+          <span>Test voice agent</span>
+        </Button>
+
+        <div className="dropdown-wrapper hide-sm" ref={menuRef}>
+          <button
+            type="button"
+            className="user-avatar-btn"
+            aria-label={`${user.name} account menu`}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            {user.initials}
+          </button>
+
+          {menuOpen && (
+            <div className="dropdown-menu" role="menu">
+              <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--color-outline-faint)', marginBottom: 4 }}>
+                <div className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
+                  {user.name}
+                </div>
+                <div className="text-body-sm muted-text">{user.email}</div>
+                <div className="text-label-sm primary-text" style={{ marginTop: 2 }}>
+                  {workspace.shortName} • {workspace.plan}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="dropdown-item"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/settings');
+                }}
+              >
+                <Settings size={15} aria-hidden="true" />
+                <span>Workspace settings</span>
+              </button>
+
+              <button
+                type="button"
+                className="dropdown-item"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/');
+                }}
+              >
+                <ExternalLink size={15} aria-hidden="true" />
+                <span>Public landing page</span>
+              </button>
+
+              <button
+                type="button"
+                className="dropdown-item dropdown-item--danger"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/auth');
+                }}
+              >
+                <LogOut size={15} aria-hidden="true" />
+                <span>Sign out</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
