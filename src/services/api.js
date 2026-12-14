@@ -1,22 +1,18 @@
 /**
  * Voxly Frontend API Integration Layer
  *
- * Aligns with the REST API routes specified in reports/VoxlyReport.txt (Section 12).
- * When VITE_API_BASE_URL is configured, requests target the live backend service.
- * When unconfigured (local preview mode), callers cleanly handle local state without
- * faking network persistence.
+ * When VITE_API_BASE_URL is empty (default), requests target the same origin
+ * (`/api/...`), working seamlessly when served by the combined Express server
+ * or via the Vite dev proxy. Set VITE_API_BASE_URL only if hosting separately.
  */
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 export function isApiConfigured() {
-  return Boolean(API_BASE_URL);
+  return import.meta.env.VITE_STANDALONE_UI !== 'true';
 }
 
 async function request(path, options = {}) {
-  if (!API_BASE_URL) {
-    throw new Error('API_NOT_CONFIGURED');
-  }
 
   const headers = {
     'Content-Type': 'application/json',
@@ -30,7 +26,7 @@ async function request(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers,
-    credentials: 'include',
+    credentials: options.credentials || 'include',
   });
 
   if (!response.ok) {
@@ -48,6 +44,7 @@ export const voxlyApi = {
     login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
     logout: () => request('/api/auth/logout', { method: 'POST' }),
     me: () => request('/api/auth/me'),
+    session: () => request('/api/auth/session'),
     forgotPassword: (payload) =>
       request('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify(payload) }),
   },
@@ -68,8 +65,11 @@ export const voxlyApi = {
   },
   documents: {
     list: (agentId) => request(`/api/agents/${agentId}/documents`),
-    upload: (agentId, formData) =>
-      request(`/api/agents/${agentId}/documents`, { method: 'POST', body: formData }),
+    upload: (agentId, payload) =>
+      request(`/api/agents/${agentId}/documents`, {
+        method: 'POST',
+        body: payload instanceof FormData ? payload : JSON.stringify(payload),
+      }),
     status: (documentId) => request(`/api/documents/${documentId}/status`),
     update: (documentId, payload) =>
       request(`/api/documents/${documentId}`, { method: 'PATCH', body: JSON.stringify(payload) }),
@@ -78,17 +78,36 @@ export const voxlyApi = {
   },
   public: {
     contact: (payload) =>
-      request('/api/public/contact', { method: 'POST', body: JSON.stringify(payload) }),
+      request('/api/public/contact', {
+        method: 'POST',
+        credentials: 'omit',
+        body: JSON.stringify(payload),
+      }),
   },
   widget: {
     configure: (agentId, payload) =>
       request(`/api/agents/${agentId}/widget`, { method: 'POST', body: JSON.stringify(payload) }),
-    getPublic: (publicWidgetId) => request(`/api/public/widget/${publicWidgetId}`),
+    getPublic: (publicWidgetId) =>
+      request(`/api/public/widget/${publicWidgetId}`, { credentials: 'omit' }),
   },
   analytics: {
     overview: (range = '30d') => request(`/api/analytics/overview?range=${encodeURIComponent(range)}`),
     usage: (range = '30d') => request(`/api/analytics/usage?range=${encodeURIComponent(range)}`),
     agent: (agentId, range = '30d') =>
       request(`/api/analytics/agents/${agentId}?range=${encodeURIComponent(range)}`),
+  },
+  billing: {
+    plans: () => request('/api/billing/plans', { credentials: 'omit' }),
+    quoteCustom: (customConfig) =>
+      request('/api/billing/custom/quote', {
+        method: 'POST',
+        credentials: 'omit',
+        body: JSON.stringify({ customConfig }),
+      }),
+    getCustom: () => request('/api/billing/custom'),
+    createOrder: (payload) =>
+      request('/api/billing/order', { method: 'POST', body: JSON.stringify(payload) }),
+    verifyPayment: (payload) =>
+      request('/api/billing/verify', { method: 'POST', body: JSON.stringify(payload) }),
   },
 };

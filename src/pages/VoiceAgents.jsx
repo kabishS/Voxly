@@ -147,6 +147,8 @@ export default function VoiceAgents() {
             aria-hidden="true"
           />
           <input
+            id="agent-search-input"
+            name="agentSearch"
             type="search"
             className="field-input"
             style={{ paddingLeft: 36, paddingTop: 7, paddingBottom: 7 }}
@@ -404,6 +406,8 @@ export default function VoiceAgents() {
 
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
             <input
+              id="new-agent-publish"
+              name="publishNow"
               type="checkbox"
               checked={form.publishNow}
               onChange={(e) => setForm((p) => ({ ...p, publishNow: e.target.checked }))}

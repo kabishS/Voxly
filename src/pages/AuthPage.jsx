@@ -65,9 +65,13 @@ export default function AuthPage() {
         email: email.trim(),
         password,
         companyName: isSignup ? companyName.trim() : undefined,
-        plan: isSignup ? searchParams.get('plan') || undefined : undefined,
       });
-      navigate('/dashboard');
+      const requestedPlan = isSignup ? String(searchParams.get('plan') || '').toLowerCase() : '';
+      if (requestedPlan && requestedPlan !== 'free') {
+        navigate(`/billing?upgrade=${encodeURIComponent(requestedPlan)}`);
+      } else {
+        navigate('/dashboard');
+      }
     } catch (err) {
       setErrors({ form: err.message || 'Authentication failed. Please try again.' });
     } finally {
@@ -131,7 +135,7 @@ export default function AuthPage() {
 
           <div className="stack-sm" style={{ paddingTop: 12 }}>
             {[
-              '100 free voice minutes included on signup',
+              'Free tier starts at ₹0/month with 10 voice minutes',
               'Instant PDF vector chunking & citations',
               'Copy-paste HTML embed for any website',
             ].map((point) => (
@@ -234,7 +238,9 @@ export default function AuthPage() {
                 </label>
                 <input
                   id="company-name"
+                  name="organization"
                   type="text"
+                  autoComplete="organization"
                   placeholder="Your Company Inc."
                   className={`field-input ${errors.companyName ? 'field-input--error' : ''}`}
                   value={companyName}
@@ -250,7 +256,9 @@ export default function AuthPage() {
               </label>
               <input
                 id="work-email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 placeholder="you@company.com"
                 className={`field-input ${errors.email ? 'field-input--error' : ''}`}
                 value={email}
@@ -278,7 +286,9 @@ export default function AuthPage() {
               <div style={{ position: 'relative' }}>
                 <input
                   id="password"
+                  name="password"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete={isSignup ? 'new-password' : 'current-password'}
                   placeholder="At least 8 characters"
                   className={`field-input ${errors.password ? 'field-input--error' : ''}`}
                   style={{ paddingRight: 40 }}

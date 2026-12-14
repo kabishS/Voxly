@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: voxly
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: GROQ_STT_MODEL
+        value: whisper-large-v3-turbo
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: CUSTOM_RATE_BASE_INR
+        value: "199"
+      - key: CUSTOM_RATE_PER_AGENT_INR
+        value: "150"
+      - key: CUSTOM_RATE_PER_10K_TOKENS_INR
+        value: "15"
+      - key: CUSTOM_RATE_PER_VOICE_MIN_INR
+        value: "3"
+      - key: CUSTOM_RATE_PER_KB_FILE_INR
+        value: "2"
+      - key: CUSTOM_RATE_PER_EMBED_INR
+        value: "99"

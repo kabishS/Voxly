@@ -112,6 +112,7 @@ export async function testAgent(req, res) {
     business: req.business,
     agent,
     query,
+    history: req.body?.history,
   });
 
   await recordVoiceInteraction({

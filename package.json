@@ -1,22 +1,35 @@
 {
-  "name": "voxly-frontend",
+  "name": "voxly",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.0.1",
   "type": "module",
-  "description": "Voxly — Voice-First AI Customer Support Platform Frontend",
+  "description": "Voxly — Unified Full-Stack Voice-First AI Customer Support Platform",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
+    "dev:client": "vite",
+    "dev:server": "node --watch server/src/server.js",
     "build": "vite build",
-    "preview": "vite preview",
-    "server": "npm --prefix server start",
-    "server:dev": "npm --prefix server run dev",
-    "server:test": "npm --prefix server test"
+    "start": "node server/src/server.js",
+    "start:full": "npm run build && node server/src/server.js",
+    "server": "node server/src/server.js",
+    "server:dev": "node --watch server/src/server.js",
+    "server:test": "node --test server/tests/*.test.js",
+    "test": "node --test server/tests/*.test.js",
+    "preview": "vite preview"
   },
   "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
     "lucide-react": "^0.511.0",
+    "multer": "^2.5.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-router-dom": "^7.6.0"
+    "react-router-dom": "^7.6.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.5.0",

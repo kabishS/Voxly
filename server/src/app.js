@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -12,6 +14,7 @@ import businessRoutes from './routes/businessRoutes.js';
 import agentRoutes from './routes/agentRoutes.js';
 import documentRoutes from './routes/documentRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
+import billingRoutes from './routes/billingRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
 import { asyncHandler } from './utils/errors.js';
 
@@ -25,6 +28,11 @@ export function createApp() {
       contentSecurityPolicy: {
         useDefaults: true,
         directives: {
+          'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
+          'script-src': ["'self'", "'unsafe-inline'", 'https://checkout.razorpay.com'],
+          'frame-src': ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
+          'connect-src': ["'self'", 'https:', 'http:'],
           'form-action': null,
           'upgrade-insecure-requests': env.isProd ? [] : null,
         },
@@ -37,16 +45,25 @@ export function createApp() {
   app.use('/api/public', publicCors);
   app.use('/widget', publicCors);
 
-  // Private dashboard routes enforce explicit CORS origins + credentials
-  const privateCors = cors({
-    origin(origin, callback) {
-      if (!origin) return callback(null, true);
-      if (env.corsOrigins.includes(origin) || env.corsOrigins.includes('*')) {
-        return callback(null, true);
-      }
-      return callback(new AppError(403, `Origin ${origin} is not allowed by CORS`, 'CORS_FORBIDDEN'));
-    },
-    credentials: true,
+  // Private dashboard routes allow same-origin (Render/localhost) and configured CORS origins
+  const privateCors = cors((req, callback) => {
+    const origin = req.headers.origin;
+    const host = req.get('host');
+    const sameOriginHttp = host ? `http://${host}` : '';
+    const sameOriginHttps = host ? `https://${host}` : '';
+
+    if (
+      !origin ||
+      origin === sameOriginHttp ||
+      origin === sameOriginHttps ||
+      origin === env.publicBaseUrl ||
+      origin === env.frontendUrl ||
+      env.corsOrigins.includes(origin) ||
+      env.corsOrigins.includes('*')
+    ) {
+      return callback(null, { origin: true, credentials: true });
+    }
+    return callback(new AppError(403, `Origin ${origin} is not allowed by CORS`, 'CORS_FORBIDDEN'));
   });
 
   app.use((req, res, next) => {
@@ -67,7 +84,19 @@ export function createApp() {
   app.use('/api/agents', agentRoutes);
   app.use('/api/documents', documentRoutes);
   app.use('/api/analytics', analyticsRoutes);
+  app.use('/api/billing', billingRoutes);
   app.use('/api/public', publicRoutes);
+
+  const indexHtmlPath = path.join(env.distDir, 'index.html');
+  if (fs.existsSync(indexHtmlPath)) {
+    app.use(express.static(env.distDir));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/widget')) {
+        return next();
+      }
+      return res.sendFile(indexHtmlPath);
+    });
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -1,51 +1,72 @@
 # Voxly — Voice-First AI Customer Support Platform
 
-Voxly is a multi-tenant SaaS frontend for building, customizing, and embedding AI Voice Agents backed by business Knowledge Base PDFs.
+Voxly is a unified full-stack multi-tenant SaaS platform for building, customizing, and embedding AI Voice Agents backed by business Knowledge Base PDFs.
 
-## Tech Stack
+## Project Structure
 
-- **React 19** + **React Router DOM 7**
-- **Vite 6**
-- **CSS3 Design System** (`src/styles/global.css`, `components.css`, `responsive.css`) implementing the tokens from [voxly_design_system.md](./UI%20For%20Voxly/stitch_ai_voice_customer_support_saas/voxly_design_system.md)
-- **Lucide React** icons
-
-## Screens Implemented
-
-- `/` — Public Landing Page (Hero, live voice transcript preview, 3-step pipeline, RAG-v3 highlights, pricing tiers, interactive Enterprise contact modal)
-- `/auth` — Sign Up & Sign In (split brand layout, mode switcher, form validation, password visibility toggle, password reset modal)
-- `/dashboard` — Business Dashboard (voice KPIs, interactive 7d/30d/90d call volume chart, live agent quick toggles, Knowledge Base PDF table)
-- `/knowledge-base` — Knowledge Base & PDF Upload (drag-and-drop PDF upload with type/size validation, ingestion pipeline status, agent assignment, re-indexing, search & filters)
-- `/voice-agents` — AI Voice Agents (agent cards grid, status filtering, create/publish/pause/delete agents)
-- `/voice-studio` — Voice Studio (neural voice picker, speaking speed & turn-taking sliders, spoken greeting editor, live floating widget preview)
-- `/embed` — Embed & Install (copyable HTML embed snippet per agent, installation verification, React/Next.js, Webflow/WordPress, Shopify instructions, allowed domain manager)
-- `/analytics` — Analytics (voice telemetry, STT/RAG/LLM/TTS latency breakdown, filterable session outcomes)
-- `/settings` — Settings (workspace profile, transcript & PII compliance toggles, dark mode toggle, API key reveal/rotation, webhook config, workspace deletion confirmation)
+```text
+Voxly/
+├── .env.example        # Unified environment template (Frontend + Backend)
+├── package.json        # Unified dependencies & scripts (frontend + backend)
+├── vite.config.js      # Vite dev server & /api, /widget proxy
+├── scripts/
+│   └── dev.mjs         # Runs frontend + backend together in dev mode
+├── src/                # React 19 + Vite 6 Frontend
+│   ├── components/     # AppShell, Header, Sidebar, Modals, Charts, Buttons
+│   ├── context/        # VoxlyContext (auth, workspace, agents, docs, analytics)
+│   ├── data/           # Static voice presets (voices.js)
+│   ├── pages/          # Landing, Auth, Dashboard, KnowledgeBase, VoiceAgents, Studio, Embed, Analytics, Settings
+│   ├── services/       # Same-origin REST API client (api.js)
+│   └── styles/         # CSS3 design tokens & responsive layout
+├── server/             # Node.js + Express 4 Backend (also serves built dist/ SPA)
+│   ├── src/
+│   │   ├── config/     # Env loader (reads root .env) & constants
+│   │   ├── controllers/
+│   │   ├── middleware/ # Auth (cookie/Bearer/API key), CORS, rate limit, uploads
+│   │   ├── routes/
+│   │   ├── services/   # PDF parsing, BM25 RAG + Groq AI, voice telemetry, webhooks, OAuth
+│   │   ├── storage/    # Atomic JSON collection store & PDF uploads
+│   │   ├── utils/
+│   │   └── validators/
+│   └── tests/          # Integration tests (node --test)
+├── docs/               # Design system tokens (voxly_design_system.md)
+└── reports/            # Project & version reports
+```
 
 ## Getting Started
 
-### Prerequisites
-
-- Node.js 18+ and npm
-
-### Installation & Local Development
+### 1. Install Dependencies (Single Command)
 
 ```bash
 npm install
-npm run dev
 ```
 
-Open the local URL printed by Vite (default: `http://localhost:5173`).
+### 2. Configure Environment (Single `.env`)
 
-### Production Build
+Copy `.env.example` to `.env` at the project root:
+
+- `VITE_API_BASE_URL=` *(leave empty for same-origin `/api`)*
+- `SESSION_SECRET=<your-strong-secret>`
+- `GROQ_API_KEY=<your-groq-key>` *(optional — falls back to built-in local RAG if blank)*
+
+### 3. Run Combined App (Single URL: `http://localhost:4000`)
 
 ```bash
-npm run build
-npm run preview
+npm run start:full
 ```
 
-## Backend API Integration
+This builds the React frontend (`dist/`) and starts the Express server serving both the UI and API/Widget on **http://localhost:4000**.
 
-The REST API client lives in [`src/services/api.js`](./src/services/api.js) and mirrors the endpoints specified in [`reports/VoxlyReport.txt`](./reports/VoxlyReport.txt).
+### 4. Deploy on Render
 
-- By default (`VITE_API_BASE_URL` unset), the frontend runs in interactive preview mode using realistic local mock data from [`src/data/mockData.js`](./src/data/mockData.js).
-- To connect a running Voxly backend, copy `.env.example` to `.env` and set `VITE_API_BASE_URL=http://localhost:4000`.
+- **Build Command:** `npm install && npm run build`
+- **Start Command:** `npm start`
+- **Health Check Path:** `/api/health`
+- **Environment Variables:** `NODE_ENV=production`, `SESSION_SECRET`, `GROQ_API_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` (or deploy directly via [render.yaml](./render.yaml)).
+
+### 5. Development Mode (Hot Reload) & Tests
+
+```bash
+npm run dev    # Runs Vite (http://localhost:5173) + Express watch (http://localhost:4000)
+npm test       # Runs backend integration tests
+```

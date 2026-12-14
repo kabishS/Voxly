@@ -25,6 +25,10 @@
     display: inline-flex;
   }
 
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .grid-split-7-5,
   .grid-split-6-6,
   .auth-shell {
@@ -73,7 +77,8 @@
     display: none !important;
   }
 
-  .grid-2 {
+  .grid-2,
+  .grid-4 {
     grid-template-columns: 1fr;
   }
 

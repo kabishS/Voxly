@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CloudUpload,
+  FileText,
   FolderOpen,
+  Globe,
   RefreshCw,
   Search,
   Trash2,
+  Type,
 } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
 import { AppShell } from '../components/AppShell';
@@ -17,6 +20,8 @@ export default function KnowledgeBase() {
     documents,
     totalChunks,
     uploadDocuments,
+    addWebsiteSource,
+    addTextSource,
     reprocessDocument,
     reassignDocument,
     deleteDocument,
@@ -25,6 +30,7 @@ export default function KnowledgeBase() {
   const [query, setQuery] = useState('');
   const [agentFilter, setAgentFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [sourceTab, setSourceTab] = useState('files'); // files | url | text
   const [uploadAgentId, setUploadAgentId] = useState(agents[0]?.id || '');
 
   useEffect(() => {
@@ -35,6 +41,11 @@ export default function KnowledgeBase() {
   const [uploadCategory, setUploadCategory] = useState('Help & FAQs');
   const [dragOver, setDragOver] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [websiteUrl, setWebsiteUrl] = useState('');
+  const [websiteTitle, setWebsiteTitle] = useState('');
+  const [textTitle, setTextTitle] = useState('');
+  const [textContent, setTextContent] = useState('');
   const [confirmDoc, setConfirmDoc] = useState(null);
   const fileInputRef = useRef(null);
 
@@ -69,64 +80,123 @@ export default function KnowledgeBase() {
 
   const handleFiles = async (files) => {
     if (!files || files.length === 0) return;
-    const res = await uploadDocuments(files, uploadAgentId, uploadCategory);
-    if (res.errors.length > 0) {
-      setUploadError(res.errors.join(' '));
-    } else {
-      setUploadError('');
+    setSubmitting(true);
+    try {
+      const res = await uploadDocuments(files, uploadAgentId, uploadCategory);
+      if (res.errors.length > 0) {
+        setUploadError(res.errors.join(' '));
+      } else {
+        setUploadError('');
+      }
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    } finally {
+      setSubmitting(false);
     }
-    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleWebsiteSubmit = async (e) => {
+    e.preventDefault();
+    if (!websiteUrl.trim()) {
+      setUploadError('Enter a valid website URL (e.g. https://example.com/faq).');
+      return;
+    }
+    setUploadError('');
+    setSubmitting(true);
+    try {
+      await addWebsiteSource({
+        url: websiteUrl.trim(),
+        title: websiteTitle.trim(),
+        agentId: uploadAgentId,
+        category: uploadCategory,
+      });
+      setWebsiteUrl('');
+      setWebsiteTitle('');
+    } catch (err) {
+      setUploadError(err?.message || 'Failed to index website URL.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTextSubmit = async (e) => {
+    e.preventDefault();
+    if (textTitle.trim().length < 2) {
+      setUploadError('Enter a title (at least 2 characters).');
+      return;
+    }
+    if (textContent.trim().length < 10) {
+      setUploadError('Enter at least 10 characters of text.');
+      return;
+    }
+    setUploadError('');
+    setSubmitting(true);
+    try {
+      await addTextSource({
+        title: textTitle.trim(),
+        content: textContent.trim(),
+        agentId: uploadAgentId,
+        category: uploadCategory,
+      });
+      setTextTitle('');
+      setTextContent('');
+    } catch (err) {
+      setUploadError(err?.message || 'Failed to index text entry.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <AppShell title="Knowledge base">
-      {/* PDF Dropzone + Processing Pipeline */}
+      {/* Multi-Source Input + Processing Pipeline */}
       <section className="grid-split-7-5">
-        <div
-          className={`dropzone ${dragOver ? 'is-dragover' : ''}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragOver(false);
-            handleFiles(e.dataTransfer.files);
-          }}
-        >
-          <span
-            className="icon-box"
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 'var(--radius-full)',
-              backgroundColor: 'var(--color-info-container)',
-            }}
-          >
-            <CloudUpload size={28} aria-hidden="true" />
-          </span>
-
-          <div className="stack-xs" style={{ maxWidth: 440 }}>
-            <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-              Drop PDF documents to train your voice agent
-            </h2>
-            <p className="text-body-md muted-text">
-              Upload FAQs, product specs, pricing sheets, or service guides up to 25 MB each.
-            </p>
+        <div className="vox-card stack-md">
+          <div className="segmented-tabs segmented-tabs--grid" role="tablist" aria-label="Knowledge source type">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sourceTab === 'files'}
+              className={`segmented-tab ${sourceTab === 'files' ? 'is-active' : ''}`}
+              onClick={() => {
+                setSourceTab('files');
+                setUploadError('');
+              }}
+            >
+              <FileText size={14} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden="true" />
+              PDF / CSV / Excel
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sourceTab === 'url'}
+              className={`segmented-tab ${sourceTab === 'url' ? 'is-active' : ''}`}
+              onClick={() => {
+                setSourceTab('url');
+                setUploadError('');
+              }}
+            >
+              <Globe size={14} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden="true" />
+              Website URL
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sourceTab === 'text'}
+              className={`segmented-tab ${sourceTab === 'text' ? 'is-active' : ''}`}
+              onClick={() => {
+                setSourceTab('text');
+                setUploadError('');
+              }}
+            >
+              <Type size={14} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden="true" />
+              Text feed
+            </button>
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'center',
-              gap: 8,
-              width: '100%',
-              maxWidth: 480,
-            }}
-          >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <select
+              id="kb-upload-agent"
+              name="uploadAgentId"
               aria-label="Target Voice Agent for upload"
               className="field-select"
               style={{ flex: '1 1 180px', padding: '8px 12px' }}
@@ -141,6 +211,8 @@ export default function KnowledgeBase() {
             </select>
 
             <select
+              id="kb-upload-category"
+              name="uploadCategory"
               aria-label="Document category for upload"
               className="field-select"
               style={{ flex: '1 1 140px', padding: '8px 12px' }}
@@ -155,19 +227,136 @@ export default function KnowledgeBase() {
             </select>
           </div>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            multiple
-            style={{ display: 'none' }}
-            onChange={(e) => handleFiles(e.target.files)}
-          />
+          {sourceTab === 'files' && (
+            <div
+              className={`dropzone ${dragOver ? 'is-dragover' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                handleFiles(e.dataTransfer.files);
+              }}
+            >
+              <span
+                className="icon-box"
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 'var(--radius-full)',
+                  backgroundColor: 'var(--color-info-container)',
+                }}
+              >
+                <CloudUpload size={26} aria-hidden="true" />
+              </span>
 
-          <Button variant="primary" onClick={() => fileInputRef.current?.click()}>
-            <FolderOpen size={17} aria-hidden="true" />
-            <span>Select PDF files</span>
-          </Button>
+              <div className="stack-xs" style={{ maxWidth: 440 }}>
+                <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+                  Drop PDF, CSV, or Excel files to train your voice agent
+                </h2>
+                <p className="text-body-sm muted-text">
+                  Supports .pdf, .csv, .xlsx, and .xls up to 25 MB each.
+                </p>
+              </div>
+
+              <input
+                id="kb-file-input"
+                name="knowledgeFiles"
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.csv,.xlsx,.xls,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                multiple
+                style={{ display: 'none' }}
+                onChange={(e) => handleFiles(e.target.files)}
+              />
+
+              <Button variant="primary" disabled={submitting} onClick={() => fileInputRef.current?.click()}>
+                <FolderOpen size={17} aria-hidden="true" />
+                <span>{submitting ? 'Indexing...' : 'Select files'}</span>
+              </Button>
+            </div>
+          )}
+
+          {sourceTab === 'url' && (
+            <form className="stack-md" onSubmit={handleWebsiteSubmit}>
+              <div className="field-group">
+                <label htmlFor="kb-url-input" className="field-label">
+                  Website URL
+                </label>
+                <input
+                  id="kb-url-input"
+                  name="sourceUrl"
+                  type="url"
+                  className="field-input"
+                  placeholder="https://example.com/pricing"
+                  value={websiteUrl}
+                  onChange={(e) => setWebsiteUrl(e.target.value)}
+                />
+              </div>
+              <div className="field-group">
+                <label htmlFor="kb-url-title" className="field-label">
+                  Label (optional)
+                </label>
+                <input
+                  id="kb-url-title"
+                  name="sourceTitle"
+                  type="text"
+                  className="field-input"
+                  placeholder="e.g. Watch Catalog & Warranty Page"
+                  value={websiteTitle}
+                  onChange={(e) => setWebsiteTitle(e.target.value)}
+                />
+              </div>
+              <div>
+                <Button type="submit" variant="primary" disabled={submitting}>
+                  <Globe size={16} aria-hidden="true" />
+                  <span>{submitting ? 'Fetching & indexing...' : 'Fetch & index URL'}</span>
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {sourceTab === 'text' && (
+            <form className="stack-md" onSubmit={handleTextSubmit}>
+              <div className="field-group">
+                <label htmlFor="kb-text-title" className="field-label">
+                  Entry title
+                </label>
+                <input
+                  id="kb-text-title"
+                  name="textTitle"
+                  type="text"
+                  className="field-input"
+                  placeholder="e.g. Store Hours & Support FAQ"
+                  value={textTitle}
+                  onChange={(e) => setTextTitle(e.target.value)}
+                />
+              </div>
+              <div className="field-group">
+                <label htmlFor="kb-text-content" className="field-label">
+                  Text knowledge feed
+                </label>
+                <textarea
+                  id="kb-text-content"
+                  name="textContent"
+                  rows={4}
+                  className="field-textarea"
+                  placeholder="Paste FAQs, product details, pricing notes, or policies..."
+                  value={textContent}
+                  onChange={(e) => setTextContent(e.target.value)}
+                />
+              </div>
+              <div>
+                <Button type="submit" variant="primary" disabled={submitting}>
+                  <Type size={16} aria-hidden="true" />
+                  <span>{submitting ? 'Indexing...' : 'Save & index text'}</span>
+                </Button>
+              </div>
+            </form>
+          )}
 
           {uploadError && (
             <div className="badge badge--error" style={{ padding: '8px 12px' }}>
@@ -188,58 +377,66 @@ export default function KnowledgeBase() {
           </header>
 
           <div className="stack-sm">
-            {activePipelineDocs.map((doc) =>
-              doc.status === 'Chunking' ? (
-                <div key={doc.id} className="vox-subpanel stack-sm">
-                  <div className="flex-between">
-                    <span
-                      className="text-label-lg"
-                      style={{
-                        color: 'var(--color-on-surface)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {doc.fileName}
-                    </span>
-                    <span
-                      className="text-label-md tabular-nums"
-                      style={{ color: 'var(--color-warning)' }}
-                    >
-                      {doc.progress}%
-                    </span>
-                  </div>
-                  <div className="progress-track">
-                    <div
-                      className="progress-fill progress-fill--warning"
-                      style={{ width: `${doc.progress}%` }}
-                    />
-                  </div>
-                  <span className="text-body-sm muted-text">
-                    Extracting semantic embeddings • {doc.chunks} chunks
-                  </span>
-                </div>
-              ) : (
-                <div key={doc.id} className="vox-subpanel flex-between">
-                  <div className="stack-xs" style={{ minWidth: 0 }}>
-                    <span
-                      className="text-label-lg"
-                      style={{
-                        color: 'var(--color-on-surface)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {doc.fileName}
-                    </span>
-                    <span className="text-body-sm muted-text tabular-nums">
-                      {doc.chunks} chunks • Vector index synced
+            {activePipelineDocs.length === 0 ? (
+              <div className="vox-subpanel" style={{ padding: '18px 16px' }}>
+                <p className="text-body-sm muted-text">
+                  Upload a PDF on the left to view live chunking and vector indexing progress.
+                </p>
+              </div>
+            ) : (
+              activePipelineDocs.map((doc) =>
+                doc.status === 'Chunking' ? (
+                  <div key={doc.id} className="vox-subpanel stack-sm">
+                    <div className="flex-between">
+                      <span
+                        className="text-label-lg"
+                        style={{
+                          color: 'var(--color-on-surface)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {doc.fileName}
+                      </span>
+                      <span
+                        className="text-label-md tabular-nums"
+                        style={{ color: 'var(--color-warning)' }}
+                      >
+                        {doc.progress}%
+                      </span>
+                    </div>
+                    <div className="progress-track">
+                      <div
+                        className="progress-fill progress-fill--warning"
+                        style={{ width: `${doc.progress}%` }}
+                      />
+                    </div>
+                    <span className="text-body-sm muted-text">
+                      Extracting semantic embeddings • {doc.chunks} chunks
                     </span>
                   </div>
-                  <Badge tone="success">Ready</Badge>
-                </div>
+                ) : (
+                  <div key={doc.id} className="vox-subpanel flex-between">
+                    <div className="stack-xs" style={{ minWidth: 0 }}>
+                      <span
+                        className="text-label-lg"
+                        style={{
+                          color: 'var(--color-on-surface)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {doc.fileName}
+                      </span>
+                      <span className="text-body-sm muted-text tabular-nums">
+                        {doc.chunks} chunks • Vector index synced
+                      </span>
+                    </div>
+                    <Badge tone="success">Ready</Badge>
+                  </div>
+                )
               )
             )}
           </div>
@@ -265,6 +462,8 @@ export default function KnowledgeBase() {
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <select
+              id="kb-filter-agent"
+              name="agentFilter"
               aria-label="Filter by agent"
               className="field-select"
               style={{ width: 'auto', padding: '7px 12px' }}
@@ -280,6 +479,8 @@ export default function KnowledgeBase() {
             </select>
 
             <select
+              id="kb-filter-status"
+              name="statusFilter"
               aria-label="Filter by status"
               className="field-select"
               style={{ width: 'auto', padding: '7px 12px' }}
@@ -304,6 +505,8 @@ export default function KnowledgeBase() {
                 aria-hidden="true"
               />
               <input
+                id="kb-search-pdfs"
+                name="query"
                 type="search"
                 className="field-input"
                 style={{ paddingLeft: 32, paddingTop: 7, paddingBottom: 7, minWidth: 200 }}
@@ -319,22 +522,26 @@ export default function KnowledgeBase() {
         {filteredDocs.length === 0 ? (
           <div className="empty-state">
             <p className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-              No documents match your filter
+              {documents.length === 0 ? 'No PDFs uploaded yet' : 'No documents match your filter'}
             </p>
             <p className="text-body-md muted-text">
-              Adjust your search term or upload a new PDF document above.
+              {documents.length === 0
+                ? 'Select or drop a PDF document above to index it for your Voice Agents.'
+                : 'Adjust your search term or upload a new PDF document above.'}
             </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setQuery('');
-                setAgentFilter('All');
-                setStatusFilter('All');
-              }}
-            >
-              Clear filters
-            </Button>
+            {documents.length > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setQuery('');
+                  setAgentFilter('All');
+                  setStatusFilter('All');
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
           </div>
         ) : (
           <div className="table-wrap">
@@ -354,10 +561,18 @@ export default function KnowledgeBase() {
                   <tr key={doc.id}>
                     <td>
                       <div className="stack-xs">
-                        <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
-                          {doc.fileName}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
+                            {doc.fileName}
+                          </span>
+                          <Badge tone="info">
+                            {(doc.sourceType || 'pdf').toUpperCase()}
+                          </Badge>
+                        </div>
+                        <span className="text-body-sm muted-text">
+                          {doc.category}
+                          {doc.sourceUrl ? ` • ${doc.sourceUrl}` : ''}
                         </span>
-                        <span className="text-body-sm muted-text">{doc.category}</span>
                       </div>
                     </td>
                     <td>

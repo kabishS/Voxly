@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   CloudUpload,
   FileText,
+  Globe,
+  MessageSquare,
   Mic,
-  MicOff,
   Send,
+  Type,
   Volume2,
   VolumeX,
   X,
@@ -12,6 +14,7 @@ import {
 import { NEURAL_VOICES } from '../data/voices';
 import { useVoxly } from '../context/VoxlyContext';
 import { Badge, Button } from './Buttons';
+import { VoiceOrb } from './VoiceOrb';
 import { WaveformBars } from './VoxlyLogo';
 
 export function Modal({ open, onClose, title, subtitle, large = false, children }) {
@@ -58,6 +61,10 @@ export function TestVoiceAgentModal() {
   const { agents, documents, testModalAgentId, closeTestModal, testAgentQuery, showToast } = useVoxly();
   const [activeAgentId, setActiveAgentId] = useState(testModalAgentId || agents[0]?.id);
   const [question, setQuestion] = useState('');
+  const [interactionMode, setInteractionMode] = useState('chat'); // 'chat' | 'voice'
+  const [voiceCaption, setVoiceCaption] = useState('');
+  const [voiceMeta, setVoiceMeta] = useState('');
+  const [voiceSessionActive, setVoiceSessionActive] = useState(false);
   const [stage, setStage] = useState('idle'); // idle | listening | retrieving | speaking | error
   const [speechEnabled, setSpeechEnabled] = useState(true);
   const [micSupported] = useState(
@@ -65,134 +72,294 @@ export function TestVoiceAgentModal() {
   );
   const [transcript, setTranscript] = useState([]);
   const recognitionRef = useRef(null);
-
-  useEffect(() => {
-    if (testModalAgentId) {
-      setActiveAgentId(testModalAgentId);
-      const target = agents.find((a) => a.id === testModalAgentId) || agents[0];
-      setStage('idle');
-      setTranscript(
-        target
-          ? [
-              {
-                role: 'agent',
-                text: target.greeting,
-                source: 'Opening greeting',
-                latencyMs: null,
-              },
-            ]
-          : []
-      );
-    } else {
-      window.speechSynthesis?.cancel();
-      recognitionRef.current?.stop();
-    }
-  }, [testModalAgentId, agents]);
+  const openedModalRef = useRef(null);
+  const transcriptBoxRef = useRef(null);
+  const inFlightRef = useRef(false);
+  const voiceSessionRef = useRef(false);
+  const restartTimerRef = useRef(null);
+  const transcriptRef = useRef(transcript);
+  const activeAgentRef = useRef(null);
 
   const activeAgent = agents.find((a) => a.id === activeAgentId) || agents[0];
   const agentDocs = documents.filter((d) => d.agentId === activeAgent?.id);
 
-  const speakResponse = (text) => {
-    if (!speechEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  transcriptRef.current = transcript;
+  activeAgentRef.current = activeAgent;
+
+  const stopVoiceSession = () => {
+    voiceSessionRef.current = false;
+    setVoiceSessionActive(false);
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    try {
+      recognitionRef.current?.abort?.();
+      recognitionRef.current?.stop?.();
+    } catch {
+      // Ignore stop errors
+    }
+    recognitionRef.current = null;
+    window.speechSynthesis?.cancel();
+    setStage('idle');
+  };
+
+  useEffect(() => {
+    const el = transcriptBoxRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [transcript, stage, interactionMode]);
+
+  useEffect(() => {
+    if (testModalAgentId) {
+      if (openedModalRef.current !== testModalAgentId) {
+        openedModalRef.current = testModalAgentId;
+        stopVoiceSession();
+        setActiveAgentId(testModalAgentId);
+        const target = agents.find((a) => a.id === testModalAgentId) || agents[0];
+        setInteractionMode('chat');
+        setVoiceCaption(target?.greeting || '');
+        setVoiceMeta(target ? `${target.voiceLabel} • ${target.speakingSpeed}x` : '');
+        setTranscript(
+          target
+            ? [
+                {
+                  role: 'agent',
+                  text: target.greeting,
+                  source: 'Opening greeting',
+                  latencyMs: null,
+                },
+              ]
+            : []
+        );
+      }
+    } else {
+      openedModalRef.current = null;
+      stopVoiceSession();
+    }
+  }, [testModalAgentId, agents]);
+
+  const speakResponse = (text, onDone) => {
+    let completed = false;
+    const finish = () => {
+      if (completed) return;
+      completed = true;
+      if (onDone) onDone();
+    };
+
+    if (!speechEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      finish();
+      return;
+    }
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
-      const voiceMeta = NEURAL_VOICES.find((v) => v.id === activeAgent?.voiceId);
-      utterance.rate = Number(activeAgent?.speakingSpeed || 1.0);
-      utterance.pitch = voiceMeta?.pitch || 1.0;
-      utterance.lang = voiceMeta?.lang || 'en-US';
-      utterance.onend = () => setStage('idle');
+      const currentAgent = activeAgentRef.current;
+      const voiceMetaInfo = NEURAL_VOICES.find((v) => v.id === currentAgent?.voiceId);
+      utterance.rate = Number(currentAgent?.speakingSpeed || 1.0);
+      utterance.pitch = voiceMetaInfo?.pitch || 1.0;
+      utterance.lang = voiceMetaInfo?.lang || 'en-US';
+      utterance.onend = finish;
+      utterance.onerror = finish;
       window.speechSynthesis.speak(utterance);
+      const fallbackMs = Math.min(18000, Math.max(3000, text.length * 70));
+      setTimeout(finish, fallbackMs);
     } catch {
-      // Graceful fallback if speech synthesis is blocked
+      finish();
     }
   };
 
-  const runVoiceQuery = async (rawPrompt) => {
+  const scheduleNextListeningTurn = (delayMs = 250) => {
+    if (!voiceSessionRef.current || inFlightRef.current) return;
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = setTimeout(() => {
+      if (voiceSessionRef.current && !inFlightRef.current) {
+        startListeningTurn();
+      }
+    }, delayMs);
+  };
+
+  const runVoiceQuery = async (rawPrompt, { speakReply = false } = {}) => {
     const query = rawPrompt.trim();
-    if (!query || stage === 'retrieving' || !activeAgent) return;
+    const targetAgent = activeAgentRef.current;
+    if (!query || inFlightRef.current || !targetAgent) return;
+    inFlightRef.current = true;
+    const historyPayload = transcriptRef.current
+      .filter(
+        (item) =>
+          item.source !== 'Opening greeting' &&
+          item.source !== 'Backend connection required' &&
+          item.source !== 'Request error'
+      )
+      .slice(-6)
+      .map((item) => ({
+        role: item.role === 'user' ? 'user' : 'assistant',
+        content: item.text,
+      }));
     setQuestion('');
+    setVoiceCaption(`You: "${query}"`);
+    setVoiceMeta('Searching Knowledge Base...');
     setTranscript((prev) => [...prev, { role: 'user', text: query }]);
     setStage('retrieving');
 
     try {
-      const res = await testAgentQuery(activeAgent.id, query);
+      const res = await testAgentQuery(targetAgent.id, query, historyPayload);
       const answer =
         res?.answer ||
         res?.reply ||
         "I couldn't find verified details for that in the assigned Knowledge Base PDFs.";
+      const sourceLabel = res?.source || 'Knowledge Base RAG';
+      const metaLabel = res?.latencyMs ? `${sourceLabel} • ${res.latencyMs}ms` : sourceLabel;
       setTranscript((prev) => [
         ...prev,
         {
           role: 'agent',
           text: answer,
-          source: res?.source || 'Knowledge Base RAG',
+          source: sourceLabel,
           confidence: res?.confidence ?? null,
           latencyMs: res?.latencyMs ?? null,
           stages: res?.latency || null,
         },
       ]);
-      setStage('speaking');
-      speakResponse(answer);
-      setTimeout(() => setStage((curr) => (curr === 'speaking' ? 'idle' : curr)), 2600);
+      setVoiceCaption(answer);
+      setVoiceMeta(metaLabel);
+
+      inFlightRef.current = false;
+      if (speakReply) {
+        if (!voiceSessionRef.current && interactionMode === 'voice') {
+          setStage('idle');
+          return;
+        }
+        setStage('speaking');
+        speakResponse(answer, () => {
+          if (voiceSessionRef.current) {
+            scheduleNextListeningTurn(250);
+          } else {
+            setStage('idle');
+          }
+        });
+      } else {
+        setStage('idle');
+      }
     } catch (err) {
+      inFlightRef.current = false;
       const msg =
         err?.message ||
         'Backend API is not connected. Set VITE_API_BASE_URL to test live voice RAG responses.';
+      const isConfigErr = msg.includes('not configured') || msg.includes('API_NOT_CONFIGURED');
+      const errSource = isConfigErr ? 'Backend connection required' : 'Request error';
       setTranscript((prev) => [
         ...prev,
         {
           role: 'agent',
           text: msg,
-          source: 'Backend connection required',
+          source: errSource,
           latencyMs: null,
         },
       ]);
-      setStage('idle');
+      setVoiceCaption(msg);
+      setVoiceMeta(errSource);
+      if (voiceSessionRef.current) {
+        scheduleNextListeningTurn(600);
+      } else {
+        setStage('idle');
+      }
     }
   };
 
-  const handleMicToggle = () => {
-    if (stage === 'listening') {
-      recognitionRef.current?.stop();
-      setStage('idle');
-      return;
-    }
+  function startListeningTurn() {
+    if (!voiceSessionRef.current || inFlightRef.current) return;
 
     if (!micSupported) {
-      showToast('Browser speech recognition unavailable — type a prompt below to test');
+      stopVoiceSession();
+      showToast('Browser speech recognition unavailable — use Chat mode below');
       return;
     }
 
     try {
+      window.speechSynthesis?.cancel();
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       const recognition = new SpeechRec();
-      recognition.lang = 'en-US';
-      recognition.interimResults = false;
+      const currentAgent = activeAgentRef.current;
+      const voiceInfo = NEURAL_VOICES.find((v) => v.id === currentAgent?.voiceId);
+      recognition.lang = voiceInfo?.lang || 'en-US';
+      recognition.continuous = false;
+      recognition.interimResults = true;
       recognition.maxAlternatives = 1;
       recognitionRef.current = recognition;
+      let submitted = false;
       setStage('listening');
+      setVoiceCaption('Listening...');
+      setVoiceMeta(currentAgent?.name || '');
 
       recognition.onresult = (event) => {
-        const spoken = event.results?.[0]?.[0]?.transcript || '';
-        setStage('idle');
-        if (spoken) runVoiceQuery(spoken);
+        if (submitted || !voiceSessionRef.current) return;
+        let finalText = '';
+        let interimText = '';
+        for (let i = 0; i < event.results.length; i += 1) {
+          const result = event.results[i];
+          const text = result?.[0]?.transcript || '';
+          if (result.isFinal) {
+            finalText += text;
+          } else {
+            interimText += text;
+          }
+        }
+
+        if (finalText.trim()) {
+          submitted = true;
+          try {
+            recognition.stop();
+          } catch {
+            // Ignore stop errors
+          }
+          runVoiceQuery(finalText.trim(), { speakReply: true });
+        } else if (interimText.trim()) {
+          setVoiceCaption(`"${interimText.trim()}"`);
+        }
       };
 
-      recognition.onerror = () => {
-        setStage('idle');
-        showToast('Microphone unavailable or denied — use the prompt input below');
+      recognition.onerror = (event) => {
+        const errCode = event?.error;
+        if (errCode === 'not-allowed' || errCode === 'service-not-allowed' || errCode === 'audio-capture') {
+          stopVoiceSession();
+          setVoiceCaption('Microphone unavailable or denied — tap the orb to retry or switch to Chat.');
+          showToast('Microphone unavailable or denied — use Chat mode to type');
+          return;
+        }
+        // For 'no-speech' or transient silence, keep the continuous session alive
+        if (voiceSessionRef.current && !submitted && !inFlightRef.current) {
+          scheduleNextListeningTurn(250);
+        } else {
+          setStage((curr) => (curr === 'listening' ? 'idle' : curr));
+        }
       };
 
       recognition.onend = () => {
-        setStage((curr) => (curr === 'listening' ? 'idle' : curr));
+        if (voiceSessionRef.current && !submitted && !inFlightRef.current) {
+          scheduleNextListeningTurn(250);
+        } else if (!voiceSessionRef.current) {
+          setStage((curr) => (curr === 'listening' ? 'idle' : curr));
+        }
       };
 
       recognition.start();
     } catch {
-      setStage('idle');
-      showToast('Microphone capture blocked — type a prompt below to test');
+      stopVoiceSession();
+      showToast('Microphone capture blocked — use Chat mode to type');
     }
+  }
+
+  const handleMicToggle = () => {
+    setInteractionMode('voice');
+    if (voiceSessionRef.current) {
+      stopVoiceSession();
+      return;
+    }
+    voiceSessionRef.current = true;
+    setVoiceSessionActive(true);
+    startListeningTurn();
   };
 
   return (
@@ -211,6 +378,7 @@ export function TestVoiceAgentModal() {
             </label>
             <select
               id="test-agent-select"
+              name="agentId"
               className="field-select"
               value={activeAgent?.id || ''}
               onChange={(e) => {
@@ -237,6 +405,39 @@ export function TestVoiceAgentModal() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingTop: 18 }}>
+            <div className="segmented-tabs" role="tablist" aria-label="Interaction mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={interactionMode === 'chat'}
+                className={`segmented-tab ${interactionMode === 'chat' ? 'is-active' : ''}`}
+                onClick={() => {
+                  stopVoiceSession();
+                  setInteractionMode('chat');
+                }}
+              >
+                <MessageSquare size={14} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden="true" />
+                Chat
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={interactionMode === 'voice'}
+                className={`segmented-tab ${interactionMode === 'voice' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setInteractionMode('voice');
+                  const lastAgentMsg = [...transcript].reverse().find((m) => m.role === 'agent');
+                  if (lastAgentMsg) {
+                    setVoiceCaption(lastAgentMsg.text);
+                    setVoiceMeta(lastAgentMsg.source || activeAgent?.name || '');
+                  }
+                }}
+              >
+                <Mic size={14} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden="true" />
+                Speak
+              </button>
+            </div>
+
             <Badge tone={stage === 'listening' ? 'warning' : stage === 'speaking' ? 'success' : 'info'} dot>
               {stage === 'idle' && `Ready • ${agentDocs.length} PDFs`}
               {stage === 'listening' && 'Listening...'}
@@ -244,156 +445,264 @@ export function TestVoiceAgentModal() {
               {stage === 'speaking' && 'Speaking answer'}
             </Badge>
 
-            <button
-              type="button"
-              className="btn-icon btn-icon--bordered"
-              aria-label={speechEnabled ? 'Mute spoken voice output' : 'Enable spoken voice output'}
-              title={speechEnabled ? 'Mute voice playback' : 'Enable voice playback'}
-              onClick={() => {
-                const next = !speechEnabled;
-                setSpeechEnabled(next);
-                if (!next) window.speechSynthesis?.cancel();
-              }}
-            >
-              {speechEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
-            </button>
+            {interactionMode === 'voice' && (
+              <button
+                type="button"
+                className="btn-icon btn-icon--bordered"
+                aria-label={speechEnabled ? 'Mute spoken voice output' : 'Enable spoken voice output'}
+                title={speechEnabled ? 'Mute voice playback' : 'Enable voice playback'}
+                onClick={() => {
+                  const next = !speechEnabled;
+                  setSpeechEnabled(next);
+                  if (!next) window.speechSynthesis?.cancel();
+                }}
+              >
+                {speechEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Live Waveform Status Strip */}
-        <div
-          className="vox-subpanel flex-between"
-          style={{ padding: '12px 16px' }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div className="waveform-box">
-              <WaveformBars animated={stage === 'listening' || stage === 'speaking'} />
-            </div>
-            <div className="stack-xs">
-              <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
-                {activeAgent?.name}
-              </span>
-              <span className="text-body-sm muted-text">
-                Voice: {activeAgent?.voiceLabel} • Speed {activeAgent?.speakingSpeed}x
-              </span>
-            </div>
-          </div>
-
-          <Button
-            variant={stage === 'listening' ? 'danger' : 'primary'}
-            size="sm"
-            onClick={handleMicToggle}
-          >
-            {stage === 'listening' ? <MicOff size={15} /> : <Mic size={15} />}
-            <span>{stage === 'listening' ? 'Stop mic' : 'Speak question'}</span>
-          </Button>
-        </div>
-
-        {/* Transcript History */}
-        <div
-          className="stack-sm"
-          style={{
-            maxHeight: 240,
-            overflowY: 'auto',
-            padding: 12,
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--color-outline-faint)',
-            backgroundColor: 'var(--color-surface)',
-          }}
-        >
-          {transcript.map((item, idx) => (
+        {interactionMode === 'voice' ? (
+          <VoiceOrb
+            stage={stage}
+            theme={activeAgent?.theme || 'cobalt'}
+            sessionActive={voiceSessionActive}
+            onToggleMic={handleMicToggle}
+            caption={voiceCaption}
+            subLabel={voiceMeta}
+            disabled={!activeAgent}
+          />
+        ) : (
+          <>
+            {/* Live Waveform Status Strip */}
             <div
-              key={idx}
+              className="vox-subpanel flex-between"
+              style={{ padding: '12px 16px' }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div className="waveform-box">
+                  <WaveformBars animated={stage === 'retrieving'} />
+                </div>
+                <div className="stack-xs">
+                  <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
+                    {activeAgent?.name}
+                  </span>
+                  <span className="text-body-sm muted-text">
+                    Chat mode (text replies) • Voice: {activeAgent?.voiceLabel}
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleMicToggle}
+              >
+                <Mic size={15} />
+                <span>Speak instead</span>
+              </Button>
+            </div>
+
+            {/* Transcript History */}
+            <div
+              ref={transcriptBoxRef}
+              className="stack-sm"
               style={{
-                alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start',
-                maxWidth: '88%',
+                maxHeight: 240,
+                overflowY: 'auto',
+                padding: 12,
                 borderRadius: 'var(--radius-md)',
-                padding: '10px 14px',
-                backgroundColor:
-                  item.role === 'user'
-                    ? 'var(--color-surface-container-low)'
-                    : 'var(--color-primary)',
-                color:
-                  item.role === 'user'
-                    ? 'var(--color-on-surface)'
-                    : 'var(--color-on-primary)',
+                border: '1px solid var(--color-outline-faint)',
+                backgroundColor: 'var(--color-surface)',
               }}
             >
-              <p className="text-body-md">{item.text}</p>
-              {item.role === 'agent' && (
+              {transcript.map((item, idx) => (
                 <div
+                  key={idx}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    marginTop: 6,
-                    paddingTop: 6,
-                    borderTop: '1px solid rgba(255,255,255,0.2)',
+                    alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start',
+                    maxWidth: '88%',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '10px 14px',
+                    backgroundColor:
+                      item.role === 'user'
+                        ? 'var(--color-surface-container-low)'
+                        : 'var(--color-primary)',
+                    color:
+                      item.role === 'user'
+                        ? 'var(--color-on-surface)'
+                        : 'var(--color-on-primary)',
                   }}
                 >
-                  <span className="text-mono-sm" style={{ opacity: 0.9 }}>
-                    {item.source}
-                  </span>
-                  {item.latencyMs && (
-                    <span className="text-mono-sm tabular-nums">{item.latencyMs}ms</span>
+                  <p className="text-body-md">{item.text}</p>
+                  {item.role === 'agent' && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        marginTop: 6,
+                        paddingTop: 6,
+                        borderTop: '1px solid rgba(255,255,255,0.2)',
+                      }}
+                    >
+                      <span className="text-mono-sm" style={{ opacity: 0.9 }}>
+                        {item.source}
+                      </span>
+                      {item.latencyMs && (
+                        <span className="text-mono-sm tabular-nums">{item.latencyMs}ms</span>
+                      )}
+                    </div>
                   )}
+                </div>
+              ))}
+              {stage === 'retrieving' && (
+                <div
+                  style={{
+                    alignSelf: 'flex-start',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '8px 14px',
+                    backgroundColor: 'var(--color-primary)',
+                    color: 'var(--color-on-primary)',
+                    opacity: 0.8,
+                  }}
+                >
+                  <p className="text-body-sm">Thinking &amp; searching Knowledge Base...</p>
                 </div>
               )}
             </div>
-          ))}
-        </div>
 
-        {/* Text Prompt Input */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            runVoiceQuery(question);
-          }}
-          style={{ display: 'flex', gap: 8 }}
-        >
-          <input
-            type="text"
-            className="field-input"
-            placeholder="Ask a question grounded in your uploaded PDFs..."
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            aria-label="Test question"
-          />
-          <Button type="submit" variant="primary" disabled={!question.trim() || stage === 'retrieving'}>
-            <Send size={15} aria-hidden="true" />
-            <span>Ask</span>
-          </Button>
-        </form>
+            {/* Text Prompt Input (Chat Mode = Text-only AI reply) */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                runVoiceQuery(question, { speakReply: false });
+              }}
+              style={{ display: 'flex', gap: 8 }}
+            >
+              <input
+                id="test-question-input"
+                name="question"
+                type="text"
+                className="field-input"
+                placeholder="Type a question in chat (text reply only)..."
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                aria-label="Test question"
+              />
+              <Button type="submit" variant="primary" disabled={!question.trim() || stage === 'retrieving'}>
+                <Send size={15} aria-hidden="true" />
+                <span>Ask</span>
+              </Button>
+            </form>
+          </>
+        )}
       </div>
     </Modal>
   );
 }
 
 export function UploadPdfModal() {
-  const { agents, uploadModalOpen, closeUploadModal, uploadDocuments, primaryAgent } = useVoxly();
+  const {
+    agents,
+    uploadModalOpen,
+    closeUploadModal,
+    uploadDocuments,
+    addWebsiteSource,
+    addTextSource,
+    primaryAgent,
+  } = useVoxly();
   const [selectedAgent, setSelectedAgent] = useState(primaryAgent?.id || agents[0]?.id || '');
   const [category, setCategory] = useState('Help & FAQs');
+  const [sourceTab, setSourceTab] = useState('files'); // files | url | text
   const [dragOver, setDragOver] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [websiteUrl, setWebsiteUrl] = useState('');
+  const [websiteTitle, setWebsiteTitle] = useState('');
+  const [textTitle, setTextTitle] = useState('');
+  const [textContent, setTextContent] = useState('');
   const inputRef = useRef(null);
 
   useEffect(() => {
     if (uploadModalOpen) {
       setErrorMsg('');
+      setSubmitting(false);
       setSelectedAgent(primaryAgent?.id || agents[0]?.id || '');
     }
   }, [uploadModalOpen, primaryAgent, agents]);
 
   const handleFiles = async (files) => {
     if (!files || files.length === 0) return;
-    const result = await uploadDocuments(files, selectedAgent, category);
-    if (result?.errors?.length > 0) {
-      setErrorMsg(result.errors.join(' '));
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      const result = await uploadDocuments(files, selectedAgent, category);
+      if (result?.errors?.length > 0) {
+        setErrorMsg(result.errors.join(' '));
+        return;
+      }
+      if (result?.added > 0) {
+        closeUploadModal();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleWebsiteSubmit = async (e) => {
+    e.preventDefault();
+    if (!websiteUrl.trim()) {
+      setErrorMsg('Enter a website URL (e.g. https://example.com/faq).');
       return;
     }
-    if (result?.added > 0) {
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      await addWebsiteSource({
+        url: websiteUrl.trim(),
+        title: websiteTitle.trim(),
+        agentId: selectedAgent,
+        category,
+      });
+      setWebsiteUrl('');
+      setWebsiteTitle('');
       closeUploadModal();
+    } catch (err) {
+      setErrorMsg(err?.message || 'Failed to crawl website URL.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTextSubmit = async (e) => {
+    e.preventDefault();
+    if (textTitle.trim().length < 2) {
+      setErrorMsg('Enter a title (at least 2 characters).');
+      return;
+    }
+    if (textContent.trim().length < 10) {
+      setErrorMsg('Enter at least 10 characters of knowledge text.');
+      return;
+    }
+    setErrorMsg('');
+    setSubmitting(true);
+    try {
+      await addTextSource({
+        title: textTitle.trim(),
+        content: textContent.trim(),
+        agentId: selectedAgent,
+        category,
+      });
+      setTextTitle('');
+      setTextContent('');
+      closeUploadModal();
+    } catch (err) {
+      setErrorMsg(err?.message || 'Failed to index text knowledge.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -401,10 +710,52 @@ export function UploadPdfModal() {
     <Modal
       open={uploadModalOpen}
       onClose={closeUploadModal}
-      title="Upload Knowledge Base PDF"
-      subtitle="Files are validated (PDF only, up to 25 MB) and chunked for vector retrieval."
+      title="Add Knowledge Base Source"
+      subtitle="Train your Voice Agent with PDF, CSV, Excel, Website URLs, or Text Feeds."
     >
       <div className="stack-md">
+        <div className="segmented-tabs segmented-tabs--grid" role="tablist" aria-label="Knowledge source type">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sourceTab === 'files'}
+            className={`segmented-tab ${sourceTab === 'files' ? 'is-active' : ''}`}
+            onClick={() => {
+              setSourceTab('files');
+              setErrorMsg('');
+            }}
+          >
+            <FileText size={14} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden="true" />
+            PDF / CSV / Excel
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sourceTab === 'url'}
+            className={`segmented-tab ${sourceTab === 'url' ? 'is-active' : ''}`}
+            onClick={() => {
+              setSourceTab('url');
+              setErrorMsg('');
+            }}
+          >
+            <Globe size={14} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden="true" />
+            Website URL
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sourceTab === 'text'}
+            className={`segmented-tab ${sourceTab === 'text' ? 'is-active' : ''}`}
+            onClick={() => {
+              setSourceTab('text');
+              setErrorMsg('');
+            }}
+          >
+            <Type size={14} style={{ marginRight: 5, verticalAlign: '-2px' }} aria-hidden="true" />
+            Text feed
+          </button>
+        </div>
+
         <div className="grid-2">
           <div className="field-group">
             <label htmlFor="modal-pdf-agent" className="field-label">
@@ -412,6 +763,7 @@ export function UploadPdfModal() {
             </label>
             <select
               id="modal-pdf-agent"
+              name="modalAgentId"
               className="field-select"
               value={selectedAgent}
               onChange={(e) => setSelectedAgent(e.target.value)}
@@ -426,10 +778,11 @@ export function UploadPdfModal() {
 
           <div className="field-group">
             <label htmlFor="modal-pdf-category" className="field-label">
-              Document category
+              Category
             </label>
             <select
               id="modal-pdf-category"
+              name="modalCategory"
               className="field-select"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -443,52 +796,130 @@ export function UploadPdfModal() {
           </div>
         </div>
 
-        <div
-          className={`dropzone ${dragOver ? 'is-dragover' : ''}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragOver(false);
-            handleFiles(e.dataTransfer.files);
-          }}
-        >
-          <span
-            className="icon-box"
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 'var(--radius-full)',
-              backgroundColor: 'var(--color-info-container)',
+        {sourceTab === 'files' && (
+          <div
+            className={`dropzone ${dragOver ? 'is-dragover' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              handleFiles(e.dataTransfer.files);
             }}
           >
-            <CloudUpload size={24} />
-          </span>
-          <div className="stack-xs">
-            <p className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-              Drag &amp; drop PDF files here
-            </p>
-            <p className="text-body-sm muted-text">
-              Supports multi-page FAQs, pricing sheets, and SLA manuals up to 25 MB.
-            </p>
-          </div>
+            <span
+              className="icon-box"
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 'var(--radius-full)',
+                backgroundColor: 'var(--color-info-container)',
+              }}
+            >
+              <CloudUpload size={24} />
+            </span>
+            <div className="stack-xs">
+              <p className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+                Drag &amp; drop PDF, CSV, or Excel files
+              </p>
+              <p className="text-body-sm muted-text">
+                Supports .pdf, .csv, .xlsx, and .xls up to 25 MB each.
+              </p>
+            </div>
 
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            multiple
-            style={{ display: 'none' }}
-            onChange={(e) => handleFiles(e.target.files)}
-          />
-          <Button variant="primary" onClick={() => inputRef.current?.click()}>
-            <FileText size={16} aria-hidden="true" />
-            <span>Select PDF files</span>
-          </Button>
-        </div>
+            <input
+              id="modal-pdf-file"
+              name="knowledgeFiles"
+              ref={inputRef}
+              type="file"
+              accept=".pdf,.csv,.xlsx,.xls,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+              multiple
+              style={{ display: 'none' }}
+              onChange={(e) => handleFiles(e.target.files)}
+            />
+            <Button variant="primary" disabled={submitting} onClick={() => inputRef.current?.click()}>
+              <FileText size={16} aria-hidden="true" />
+              <span>{submitting ? 'Indexing...' : 'Select files'}</span>
+            </Button>
+          </div>
+        )}
+
+        {sourceTab === 'url' && (
+          <form className="stack-md" onSubmit={handleWebsiteSubmit}>
+            <div className="field-group">
+              <label htmlFor="modal-kb-url" className="field-label">
+                Website URL
+              </label>
+              <input
+                id="modal-kb-url"
+                name="url"
+                type="url"
+                className="field-input"
+                placeholder="https://example.com/pricing"
+                value={websiteUrl}
+                onChange={(e) => setWebsiteUrl(e.target.value)}
+              />
+            </div>
+            <div className="field-group">
+              <label htmlFor="modal-kb-url-title" className="field-label">
+                Label (optional)
+              </label>
+              <input
+                id="modal-kb-url-title"
+                name="urlTitle"
+                type="text"
+                className="field-input"
+                placeholder="Pricing & FAQ page"
+                value={websiteTitle}
+                onChange={(e) => setWebsiteTitle(e.target.value)}
+              />
+            </div>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              <Globe size={16} aria-hidden="true" />
+              <span>{submitting ? 'Fetching & indexing...' : 'Fetch & index URL'}</span>
+            </Button>
+          </form>
+        )}
+
+        {sourceTab === 'text' && (
+          <form className="stack-md" onSubmit={handleTextSubmit}>
+            <div className="field-group">
+              <label htmlFor="modal-kb-text-title" className="field-label">
+                Title
+              </label>
+              <input
+                id="modal-kb-text-title"
+                name="textTitle"
+                type="text"
+                className="field-input"
+                placeholder="e.g. Store Return Policy & Hours"
+                value={textTitle}
+                onChange={(e) => setTextTitle(e.target.value)}
+              />
+            </div>
+            <div className="field-group">
+              <label htmlFor="modal-kb-text-content" className="field-label">
+                Knowledge text
+              </label>
+              <textarea
+                id="modal-kb-text-content"
+                name="textContent"
+                rows={5}
+                className="field-textarea"
+                placeholder="Paste FAQs, product specifications, policies, or custom support instructions..."
+                value={textContent}
+                onChange={(e) => setTextContent(e.target.value)}
+              />
+            </div>
+            <Button type="submit" variant="primary" disabled={submitting}>
+              <Type size={16} aria-hidden="true" />
+              <span>{submitting ? 'Indexing...' : 'Save & index text'}</span>
+            </Button>
+          </form>
+        )}
 
         {errorMsg && (
           <div className="badge badge--error" style={{ width: '100%', padding: '10px 12px' }}>

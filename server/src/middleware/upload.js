@@ -4,24 +4,50 @@ import { AppError } from '../utils/errors.js';
 
 const memoryStorage = multer.memoryStorage();
 
-export const pdfUpload = multer({
+export function detectFileSourceType(file) {
+  if (!file) return null;
+  const name = String(file.originalname || '').toLowerCase();
+  const mime = String(file.mimetype || '').toLowerCase();
+
+  if (name.endsWith('.pdf') || mime === 'application/pdf' || mime === 'application/x-pdf') {
+    return 'pdf';
+  }
+  if (name.endsWith('.csv') || mime === 'text/csv' || mime === 'application/csv') {
+    return 'csv';
+  }
+  if (
+    name.endsWith('.xlsx') ||
+    name.endsWith('.xls') ||
+    mime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
+    mime === 'application/vnd.ms-excel'
+  ) {
+    return 'excel';
+  }
+  return null;
+}
+
+export const knowledgeUpload = multer({
   storage: memoryStorage,
   limits: {
     fileSize: env.maxPdfSizeBytes,
     files: 1,
   },
   fileFilter: (_req, file, cb) => {
-    const name = String(file.originalname || '').toLowerCase();
-    const isPdfMime =
-      file.mimetype === 'application/pdf' ||
-      file.mimetype === 'application/x-pdf' ||
-      file.mimetype === 'application/octet-stream';
-    if (!name.endsWith('.pdf') && !isPdfMime) {
-      return cb(new AppError(400, 'Only PDF files (.pdf) are supported.', 'INVALID_FILE_TYPE'));
+    const sourceType = detectFileSourceType(file);
+    if (!sourceType) {
+      return cb(
+        new AppError(
+          400,
+          'Unsupported file type. Upload PDF (.pdf), CSV (.csv), or Excel (.xlsx, .xls) files.',
+          'INVALID_FILE_TYPE'
+        )
+      );
     }
     return cb(null, true);
   },
 });
+
+export const pdfUpload = knowledgeUpload;
 
 export const audioUpload = multer({
   storage: memoryStorage,

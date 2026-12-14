@@ -5,14 +5,20 @@ import dotenv from 'dotenv';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SERVER_ROOT = path.resolve(__dirname, '..', '..');
+const PROJECT_ROOT = path.resolve(SERVER_ROOT, '..');
 
-dotenv.config({ path: path.join(SERVER_ROOT, '.env') });
+dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
+
+const RENDER_URL = (process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
 
 const DEFAULT_ORIGINS = [
+  'http://localhost:4000',
+  'http://127.0.0.1:4000',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
+  ...(RENDER_URL ? [RENDER_URL] : []),
 ];
 
 function parseOrigins(raw) {
@@ -29,6 +35,8 @@ export const env = {
   port: Number(process.env.PORT || 4000),
   host: process.env.HOST || '0.0.0.0',
   serverRoot: SERVER_ROOT,
+  projectRoot: PROJECT_ROOT,
+  distDir: path.join(PROJECT_ROOT, 'dist'),
   storageDir: path.resolve(SERVER_ROOT, process.env.STORAGE_DIR || 'storage'),
   corsOrigins: parseOrigins(process.env.CORS_ORIGINS),
   sessionSecret:
@@ -37,10 +45,21 @@ export const env = {
   sessionCookieName: process.env.SESSION_COOKIE_NAME || 'voxly_session',
   sessionTtlMs: Number(process.env.SESSION_TTL_DAYS || 7) * 24 * 60 * 60 * 1000,
   groqApiKey: process.env.GROQ_API_KEY || '',
-  groqModel: process.env.GROQ_MODEL || 'llama-3.1-8b-instant',
+  groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
   groqSttModel: process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo',
-  publicBaseUrl: (process.env.PUBLIC_BASE_URL || 'http://localhost:4000').replace(/\/$/, ''),
-  frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:5174').replace(/\/$/, ''),
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
+  adminBillingSecret: process.env.ADMIN_BILLING_SECRET || '',
+  customRates: {
+    baseFeeInr: Number(process.env.CUSTOM_RATE_BASE_INR ?? 199),
+    perVoiceAgentInr: Number(process.env.CUSTOM_RATE_PER_AGENT_INR ?? 150),
+    per10kTokensInr: Number(process.env.CUSTOM_RATE_PER_10K_TOKENS_INR ?? 15),
+    perVoiceMinuteInr: Number(process.env.CUSTOM_RATE_PER_VOICE_MIN_INR ?? 3),
+    perKbFileInr: Number(process.env.CUSTOM_RATE_PER_KB_FILE_INR ?? 2),
+    perWebsiteEmbedInr: Number(process.env.CUSTOM_RATE_PER_EMBED_INR ?? 99),
+  },
+  publicBaseUrl: (process.env.PUBLIC_BASE_URL || RENDER_URL || 'http://localhost:4000').replace(/\/$/, ''),
+  frontendUrl: (process.env.FRONTEND_URL || RENDER_URL || 'http://localhost:4000').replace(/\/$/, ''),
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
   googleRedirectUri:

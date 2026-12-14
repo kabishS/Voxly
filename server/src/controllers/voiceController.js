@@ -45,7 +45,12 @@ export async function answerPublicVoice(req, res) {
     throw new AppError(400, 'Question text is required.', 'VALIDATION_ERROR');
   }
 
-  const ragResult = await answerQuestionWithRag({ business, agent, query });
+  const ragResult = await answerQuestionWithRag({
+    business,
+    agent,
+    query,
+    history: req.body?.history,
+  });
 
   const session = await recordVoiceInteraction({
     business,

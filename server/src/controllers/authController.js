@@ -35,7 +35,7 @@ import {
 } from '../validators/schemas.js';
 
 export async function register(req, res) {
-  const { companyName, email, password, name, plan } = validateRegisterBody(req.body);
+  const { companyName, email, password, name } = validateRegisterBody(req.body);
 
   const existing = await localStore.findOne('users', (u) => u.email === email);
   if (existing) {
@@ -47,7 +47,8 @@ export async function register(req, res) {
   const businessId = `biz_${crypto.randomBytes(6).toString('hex')}`;
   const displayName = name || formatDisplayNameFromEmail(email);
   const shortName = companyName.replace(/\s+(Inc\.|LLC|Ltd\.?)$/i, '').trim() || companyName;
-  const planMeta = PLANS[plan] || PLANS.Starter;
+  // Every new account always starts on the Free plan; paid plans require Razorpay checkout.
+  const planMeta = PLANS.Free;
 
   const user = {
     userId,
@@ -72,7 +73,10 @@ export async function register(req, res) {
     timezone: 'UTC',
     usedVoiceMinutes: 0,
     maxVoiceMinutes: planMeta.maxVoiceMinutes,
+    usedAiTokens: 0,
+    maxAiTokens: planMeta.maxAiTokens,
     agentLimit: planMeta.agentLimit,
+    embedLimit: planMeta.embedLimit,
     maxDocuments: planMeta.maxDocuments,
     storeTranscripts: true,
     piiRedaction: true,
@@ -130,6 +134,13 @@ export async function logout(_req, res) {
 
 export async function me(req, res) {
   res.status(200).json({ user: req.user });
+}
+
+export async function session(req, res) {
+  res.status(200).json({
+    authenticated: Boolean(req.user),
+    user: req.user || null,
+  });
 }
 
 export async function forgotPassword(req, res) {

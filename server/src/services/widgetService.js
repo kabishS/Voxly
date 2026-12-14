@@ -83,87 +83,423 @@ export function buildPublicWidgetConfig(agent, business) {
 export function renderEmbedWidgetScript() {
   const apiOrigin = env.publicBaseUrl;
   return `(() => {
-  const script = document.currentScript || document.querySelector('script[data-agent-id]');
+  const script =
+    document.currentScript ||
+    document.querySelector('script[data-agent-id][src*="voice-orb"]') ||
+    document.querySelector('script[data-agent-id]');
   if (!script) return;
   const agentId = script.getAttribute('data-agent-id');
   if (!agentId) return;
   const posAttr = script.getAttribute('data-position');
   const themeAttr = script.getAttribute('data-theme');
-  const apiBase = script.getAttribute('data-api-base') || '${apiOrigin}';
-
-  const host = document.createElement('div');
-  host.id = 'voxly-voice-widget-host';
-  document.body.appendChild(host);
-  const shadow = host.attachShadow({ mode: 'open' });
+  let derivedOrigin = '${apiOrigin}';
+  try {
+    if (script.src) derivedOrigin = new URL(script.src, window.location.href).origin;
+  } catch (_) {}
+  const apiBase = (script.getAttribute('data-api-base') || derivedOrigin).replace(/\\/$/, '');
 
   let config = null;
   let open = false;
+  let mode = 'speak';
+  let stage = 'idle';
+  let voiceSessionActive = false;
+  let muted = false;
+  let inFlight = false;
   let sessionId = null;
+  let recognition = null;
+  let restartTimer = null;
+  const history = [];
 
-  async function init() {
-    try {
-      const res = await fetch(apiBase + '/api/public/widget/' + encodeURIComponent(agentId));
-      if (!res.ok) return;
-      const data = await res.json();
-      config = data.widget || data;
-      if (!config || !config.enabled) return;
-      render();
-    } catch (_) {}
+  function mountHost() {
+    if (document.getElementById('voxly-voice-widget-host')) return null;
+    const host = document.createElement('div');
+    host.id = 'voxly-voice-widget-host';
+    document.body.appendChild(host);
+    return host.attachShadow({ mode: 'open' });
   }
 
-  function speak(text) {
-    if (!('speechSynthesis' in window) || !text) return;
+  async function init() {
+    if (!document.body) {
+      window.addEventListener('DOMContentLoaded', init, { once: true });
+      return;
+    }
+    const shadow = mountHost();
+    if (!shadow) return;
+    try {
+      const res = await fetch(apiBase + '/api/public/widget/' + encodeURIComponent(agentId));
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        console.warn('[Voxly Widget] Failed to load widget config:', res.status, err.message || '');
+        return;
+      }
+      const data = await res.json();
+      config = data.widget || data;
+      if (!config || !config.enabled) {
+        console.warn('[Voxly Widget] Agent is currently Draft/Paused or website widget is disabled.');
+        return;
+      }
+      render(shadow);
+    } catch (err) {
+      console.warn('[Voxly Widget] Could not reach Voxly server at ' + apiBase + ':', err && err.message ? err.message : err);
+    }
+  }
+
+  function speak(text, onDone) {
+    let completed = false;
+    const finish = () => {
+      if (completed) return;
+      completed = true;
+      if (onDone) onDone();
+    };
+    if (muted || !('speechSynthesis' in window) || !text) {
+      finish();
+      return;
+    }
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.rate = Number(config.speakingSpeed || 1);
       u.pitch = Number(config.voicePitch || 1);
       u.lang = config.voiceLang || 'en-US';
+      u.onend = finish;
+      u.onerror = finish;
       window.speechSynthesis.speak(u);
-    } catch (_) {}
+      const fallbackMs = Math.min(18000, Math.max(3000, text.length * 70));
+      setTimeout(finish, fallbackMs);
+    } catch (_) {
+      finish();
+    }
   }
 
-  function render() {
+  function render(shadow) {
     const position = posAttr || config.screenPosition || 'bottom-right';
     const theme = themeAttr || config.theme || 'cobalt';
-    const accent = theme === 'slate' ? '#1e293b' : theme === 'light' ? '#0f172a' : '#0037B0';
-    const sideCss = position === 'bottom-left' ? 'left: 20px;' : 'right: 20px;';
+    const palettes = {
+      cobalt: {
+        accent: '#0037B0',
+        accent2: '#1d4ed8',
+        c1: '#b7c4ff',
+        c2: '#60a5fa',
+        c3: '#1d4ed8',
+        c4: '#0037B0',
+        stageBg: 'radial-gradient(circle at 50% 42%, #132154 0%, #0b1126 58%, #070b1a 100%)',
+        coreBg: 'radial-gradient(circle at 38% 30%, #17275f 0%, #0b122c 48%, #050816 100%)',
+        text: '#f0f0fb',
+        pillBg: 'rgba(183,196,255,0.14)',
+        pillBorder: 'rgba(183,196,255,0.28)',
+      },
+      slate: {
+        accent: '#0f172a',
+        accent2: '#334155',
+        c1: '#e2e8f0',
+        c2: '#94a3b8',
+        c3: '#475569',
+        c4: '#38bdf8',
+        stageBg: 'radial-gradient(circle at 50% 42%, #1e293b 0%, #0f172a 58%, #080d17 100%)',
+        coreBg: 'radial-gradient(circle at 38% 30%, #273449 0%, #0f172a 48%, #070b14 100%)',
+        text: '#f8fafc',
+        pillBg: 'rgba(148,163,184,0.14)',
+        pillBorder: 'rgba(148,163,184,0.26)',
+      },
+      light: {
+        accent: '#0037B0',
+        accent2: '#1d4ed8',
+        c1: '#60a5fa',
+        c2: '#1d4ed8',
+        c3: '#0037B0',
+        c4: '#4d5b94',
+        stageBg: 'radial-gradient(circle at 50% 42%, #ffffff 0%, #f3f2fe 58%, #e8e7f3 100%)',
+        coreBg: 'radial-gradient(circle at 38% 30%, #1d4ed8 0%, #0037B0 55%, #002373 100%)',
+        text: '#1a1b23',
+        pillBg: 'rgba(0,55,176,0.08)',
+        pillBorder: 'rgba(0,55,176,0.2)',
+      },
+    };
+    const pal = palettes[theme] || palettes.cobalt;
+    const accent = pal.accent;
+    const sideCss = position === 'bottom-left' ? 'left: 20px; align-items: flex-start;' : 'right: 20px; align-items: flex-end;';
+
+    const raysMarkup = Array.from({ length: 36 }, (_, i) => {
+      const angle = i * 10;
+      const rad = (angle * Math.PI) / 180;
+      const w = Math.max(0, Math.sin(rad));
+      const dots = w > 0.35 ? (w > 0.78 ? 4 : 3) : 2;
+      const delay = ((i % 10) * 0.08).toFixed(2);
+      const dotColors = [pal.c1, pal.c2, pal.c3, pal.c4];
+      const dotsHtml = Array.from({ length: dots }, (__, d) => '<span class="vx-dot" style="top:' + (64 + d * 7) + 'px;background:' + dotColors[d % dotColors.length] + ';opacity:' + Math.max(0.2, 0.95 - d * 0.2) + '"></span>').join('');
+      return '<span class="vx-ray" style="transform:rotate(' + (angle - 90) + 'deg);--d:' + delay + 's">' + dotsHtml + '</span>';
+    }).join('');
 
     shadow.innerHTML = \`
       <style>
-        .vx-wrap { position: fixed; bottom: 20px; \${sideCss} z-index: 2147483000; font-family: system-ui, -apple-system, sans-serif; }
-        .vx-btn { background: \${accent}; color: #fff; border: none; border-radius: 999px; padding: 12px 18px; font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 0 10px 25px rgba(0,55,176,0.28); display: flex; align-items: center; gap: 8px; }
-        .vx-card { width: 340px; max-width: calc(100vw - 32px); background: #fff; color: #1a1b23; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 18px 40px rgba(15,23,42,0.18); overflow: hidden; margin-bottom: 12px; display: \${open ? 'flex' : 'none'}; flex-direction: column; }
-        .vx-head { padding: 14px 16px; background: \${accent}; color: #fff; display: flex; justify-content: space-between; align-items: center; }
-        .vx-body { padding: 14px; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-size: 13px; background: #faf8ff; }
-        .vx-msg { padding: 9px 12px; border-radius: 10px; line-height: 1.4; }
+        .vx-wrap { position: fixed; bottom: 20px; \${sideCss} z-index: 2147483000; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; }
+        .vx-btn { background: linear-gradient(135deg, \${pal.accent}, \${pal.accent2}); color: #fff; border: none; border-radius: 999px; padding: 12px 18px; font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 0 10px 28px rgba(0,55,176,0.34); display: inline-flex; align-items: center; gap: 10px; }
+        .vx-btn-orb { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(from 190deg, \${pal.c1}, \${pal.c2}, \${pal.c3}, \${pal.c1}); display: inline-grid; place-items: center; box-shadow: 0 0 10px \${pal.c2}; }
+        .vx-btn-orb-inner { width: 14px; height: 14px; border-radius: 50%; background: #070b1a; }
+        .vx-card { width: 356px; max-width: calc(100vw - 32px); background: #fff; color: #1a1b23; border-radius: 18px; border: 1px solid #e2e8f0; box-shadow: 0 22px 48px rgba(15,23,42,0.22); overflow: hidden; margin-bottom: 12px; display: none; flex-direction: column; }
+        .vx-head { padding: 12px 14px; background: \${accent}; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .vx-head-actions { display: flex; align-items: center; gap: 6px; }
+        .vx-mode-tabs { display: inline-flex; background: rgba(255,255,255,0.16); padding: 2px; border-radius: 8px; }
+        .vx-mode-btn { background: transparent; border: none; color: rgba(255,255,255,0.82); font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px; cursor: pointer; }
+        .vx-mode-btn.is-on { background: #fff; color: \${accent}; }
+        .vx-icon-btn { background: rgba(255,255,255,0.16); border: none; color: #fff; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; font-size: 13px; display: inline-grid; place-items: center; }
+        .vx-orb-stage { background: \${pal.stageBg}; padding: 24px 16px 18px; display: flex; flex-direction: column; align-items: center; gap: 14px; color: \${pal.text}; min-height: 270px; justify-content: center; }
+        .vx-orb-btn { position: relative; width: 128px; height: 128px; border-radius: 50%; border: none; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; }
+        .vx-orb-halo { position: absolute; inset: -10px; border-radius: 50%; background: conic-gradient(from 210deg, \${pal.c1}, \${pal.c2}, \${pal.c3}, \${pal.c4}, \${pal.c1}); filter: blur(14px); opacity: 0.6; animation: vxSpin 8s linear infinite; }
+        .vx-orb-ring { position: absolute; inset: 0; border-radius: 50%; padding: 3px; background: conic-gradient(from 195deg, \${pal.c1}, \${pal.c2}, \${pal.c3}, \${pal.c4}, \${pal.c1}); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: vxSpin 10s linear infinite; }
+        .vx-orb-core { position: relative; width: 118px; height: 118px; border-radius: 50%; background: \${pal.coreBg}; display: grid; place-items: center; color: #f8fafc; box-shadow: inset 0 10px 20px rgba(183,196,255,0.22); }
+        .vx-rays { position: absolute; inset: -18px; pointer-events: none; }
+        .vx-ray { position: absolute; top: 50%; left: 50%; width: 0; height: 0; transform-origin: 0 0; }
+        .vx-dot { position: absolute; left: -1.5px; width: 3px; height: 3px; border-radius: 50%; box-shadow: 0 0 6px \${pal.c2}; }
+        .vx-orb-btn.is-active .vx-orb-halo { opacity: 0.95; animation: vxSpin 3s linear infinite, vxPulse 1.2s ease-in-out infinite; }
+        .vx-orb-btn.is-active .vx-dot { animation: vxWave 0.8s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+        .vx-pill { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: \${pal.pillBg}; border: 1px solid \${pal.pillBorder}; color: \${pal.text}; }
+        .vx-cap { font-size: 13px; line-height: 1.45; text-align: center; color: \${pal.text}; margin: 0; max-width: 92%; }
+        .vx-body { padding: 14px; height: 230px; overflow-y: auto; display: none; flex-direction: column; gap: 8px; font-size: 13px; background: #faf8ff; }
+        .vx-msg { padding: 9px 12px; border-radius: 10px; line-height: 1.4; max-width: 86%; }
         .vx-agent { background: #fff; border: 1px solid #e2e8f0; align-self: flex-start; }
         .vx-user { background: \${accent}; color: #fff; align-self: flex-end; }
-        .vx-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid #e2e8f0; background: #fff; }
+        .vx-form { display: none; gap: 6px; padding: 10px; border-top: 1px solid #e2e8f0; background: #fff; }
         .vx-input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; }
         .vx-send { background: \${accent}; color: #fff; border: none; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
+        @keyframes vxSpin { to { transform: rotate(360deg); } }
+        @keyframes vxPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+        @keyframes vxWave { 0% { transform: translateY(0) scale(0.85); } 100% { transform: translateY(5px) scale(1.25); } }
       </style>
       <div class="vx-wrap">
         <div class="vx-card" id="vx-card">
           <div class="vx-head">
-            <div><strong>\${config.name}</strong><div style="font-size:11px;opacity:.85">\${config.businessName}</div></div>
-            <button id="vx-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer">×</button>
+            <div style="min-width:0">
+              <strong style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">\${config.name}</strong>
+              <div style="font-size:11px;opacity:.85">\${config.businessName}</div>
+            </div>
+            <div class="vx-head-actions">
+              <div class="vx-mode-tabs">
+                <button type="button" class="vx-mode-btn is-on" id="vx-tab-speak">Speak</button>
+                <button type="button" class="vx-mode-btn" id="vx-tab-chat">Chat</button>
+              </div>
+              <button type="button" class="vx-icon-btn" id="vx-mute" title="Mute / Unmute voice">🔊</button>
+              <button type="button" class="vx-icon-btn" id="vx-close" title="Close">×</button>
+            </div>
           </div>
+
+          <div class="vx-orb-stage" id="vx-orb-stage">
+            <button type="button" class="vx-orb-btn" id="vx-orb-btn" aria-label="Speak to AI agent">
+              <span class="vx-orb-halo"></span>
+              <span class="vx-orb-ring"></span>
+              <span class="vx-rays">\${raysMarkup}</span>
+              <span class="vx-orb-core" id="vx-orb-icon">🎤</span>
+            </button>
+            <span class="vx-pill" id="vx-orb-status">Tap the orb to start voice</span>
+            <p class="vx-cap" id="vx-orb-cap">\${config.greeting}</p>
+          </div>
+
           <div class="vx-body" id="vx-log">
             <div class="vx-msg vx-agent">\${config.greeting}</div>
           </div>
           <form class="vx-form" id="vx-form">
-            <input class="vx-input" id="vx-input" placeholder="Ask a question..." />
+            <input class="vx-input" id="vx-input" placeholder="Type in chat (text reply only)..." />
             <button class="vx-send" type="submit">Ask</button>
           </form>
         </div>
-        <button class="vx-btn" id="vx-toggle">\${config.buttonLabel}</button>
+        <button class="vx-btn" id="vx-toggle">
+          <span class="vx-btn-orb"><span class="vx-btn-orb-inner"></span></span>
+          <span>\${config.buttonLabel}</span>
+        </button>
       </div>
     \`;
 
+    const card = shadow.getElementById('vx-card');
+    const orbStage = shadow.getElementById('vx-orb-stage');
+    const orbBtn = shadow.getElementById('vx-orb-btn');
+    const orbIcon = shadow.getElementById('vx-orb-icon');
+    const orbStatus = shadow.getElementById('vx-orb-status');
+    const orbCap = shadow.getElementById('vx-orb-cap');
+    const log = shadow.getElementById('vx-log');
+    const form = shadow.getElementById('vx-form');
+    const tabSpeak = shadow.getElementById('vx-tab-speak');
+    const tabChat = shadow.getElementById('vx-tab-chat');
+    const muteBtn = shadow.getElementById('vx-mute');
+
+    function setOrbState(nextStage, captionText) {
+      stage = nextStage;
+      const active = voiceSessionActive || stage === 'listening' || stage === 'speaking' || stage === 'thinking';
+      orbBtn.classList.toggle('is-active', active);
+      orbIcon.textContent = active ? '⏹' : '🎤';
+      orbStatus.textContent =
+        stage === 'listening' ? 'Listening — tap orb to stop' :
+        stage === 'thinking' ? 'Searching Knowledge Base — tap orb to stop' :
+        stage === 'speaking' ? 'AI Speaking — tap orb to stop' :
+        voiceSessionActive ? 'Voice session active — tap orb to stop' :
+        'Tap the orb to start voice';
+      if (captionText) orbCap.textContent = captionText;
+    }
+
+    function stopVoiceSession() {
+      voiceSessionActive = false;
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+      if (recognition) {
+        try { recognition.abort(); } catch (_) {}
+        try { recognition.stop(); } catch (_) {}
+        recognition = null;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      setOrbState('idle');
+    }
+
+    function scheduleNextTurn(delayMs) {
+      if (!voiceSessionActive || inFlight) return;
+      if (restartTimer) clearTimeout(restartTimer);
+      restartTimer = setTimeout(() => {
+        if (voiceSessionActive && !inFlight) startListeningTurn();
+      }, delayMs || 250);
+    }
+
+    function applyMode(nextMode) {
+      mode = nextMode;
+      tabSpeak.classList.toggle('is-on', mode === 'speak');
+      tabChat.classList.toggle('is-on', mode === 'chat');
+      orbStage.style.display = mode === 'speak' ? 'flex' : 'none';
+      log.style.display = mode === 'chat' ? 'flex' : 'none';
+      form.style.display = mode === 'chat' ? 'flex' : 'none';
+      muteBtn.style.display = mode === 'speak' ? 'inline-grid' : 'none';
+      if (mode === 'chat') {
+        stopVoiceSession();
+      }
+    }
+
+    async function askAgent(q, speakReply) {
+      if (!q || inFlight) return;
+      inFlight = true;
+      const uDiv = document.createElement('div');
+      uDiv.className = 'vx-msg vx-user';
+      uDiv.textContent = q;
+      log.appendChild(uDiv);
+      log.scrollTop = log.scrollHeight;
+      setOrbState('thinking', 'You: "' + q + '"');
+
+      try {
+        const ansRes = await fetch(apiBase + '/api/public/voice/' + encodeURIComponent(agentId) + '/answer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q, sessionId, history: history.slice(-6) })
+        });
+        const ans = await ansRes.json();
+        const replyText = ans.answer || ans.message || 'No response available.';
+        history.push({ role: 'user', content: q }, { role: 'assistant', content: replyText });
+        const aDiv = document.createElement('div');
+        aDiv.className = 'vx-msg vx-agent';
+        aDiv.textContent = replyText;
+        log.appendChild(aDiv);
+        log.scrollTop = log.scrollHeight;
+
+        inFlight = false;
+        if (speakReply) {
+          if (!voiceSessionActive && mode === 'speak') {
+            setOrbState('idle', replyText);
+            return;
+          }
+          setOrbState('speaking', replyText);
+          speak(replyText, () => {
+            if (voiceSessionActive) {
+              scheduleNextTurn(250);
+            } else {
+              setOrbState('idle');
+            }
+          });
+        } else {
+          setOrbState('idle', replyText);
+        }
+      } catch (_) {
+        inFlight = false;
+        setOrbState('idle', 'Unable to reach Voxly server.');
+        if (voiceSessionActive) scheduleNextTurn(600);
+      }
+    }
+
+    function startListeningTurn() {
+      if (!voiceSessionActive || inFlight) return;
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        stopVoiceSession();
+        setOrbState('idle', 'Browser microphone unavailable — switching to Chat mode.');
+        applyMode('chat');
+        return;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      recognition = new SpeechRec();
+      recognition.lang = config.voiceLang || 'en-US';
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+      let submitted = false;
+      setOrbState('listening', 'Listening...');
+
+      recognition.onresult = (event) => {
+        if (submitted || !voiceSessionActive) return;
+        let finalText = '';
+        let interimText = '';
+        for (let i = 0; i < event.results.length; i += 1) {
+          const r = event.results[i];
+          const t = (r && r[0] && r[0].transcript) || '';
+          if (r.isFinal) finalText += t;
+          else interimText += t;
+        }
+        if (finalText.trim()) {
+          submitted = true;
+          try { recognition.stop(); } catch (_) {}
+          askAgent(finalText.trim(), true);
+        } else if (interimText.trim()) {
+          orbCap.textContent = '"' + interimText.trim() + '"';
+        }
+      };
+      recognition.onerror = (event) => {
+        const code = event && event.error;
+        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+          stopVoiceSession();
+          setOrbState('idle', 'Microphone blocked or unavailable — tap orb to retry or use Chat.');
+          return;
+        }
+        if (voiceSessionActive && !submitted && !inFlight) {
+          scheduleNextTurn(250);
+        }
+      };
+      recognition.onend = () => {
+        if (voiceSessionActive && !submitted && !inFlight) {
+          scheduleNextTurn(250);
+        } else if (!voiceSessionActive && stage === 'listening') {
+          setOrbState('idle');
+        }
+      };
+      try {
+        recognition.start();
+      } catch (_) {
+        stopVoiceSession();
+        setOrbState('idle', 'Could not start microphone.');
+      }
+    }
+
+    tabSpeak.onclick = () => applyMode('speak');
+    tabChat.onclick = () => applyMode('chat');
+    muteBtn.onclick = () => {
+      muted = !muted;
+      muteBtn.textContent = muted ? '🔇' : '🔊';
+      if (muted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    };
+
+    orbBtn.onclick = () => {
+      if (voiceSessionActive) {
+        stopVoiceSession();
+        return;
+      }
+      voiceSessionActive = true;
+      startListeningTurn();
+    };
+
     shadow.getElementById('vx-toggle').onclick = async () => {
       open = !open;
-      shadow.getElementById('vx-card').style.display = open ? 'flex' : 'none';
+      card.style.display = open ? 'flex' : 'none';
+      if (!open) stopVoiceSession();
       if (open && !sessionId) {
         try {
           const sRes = await fetch(apiBase + '/api/public/widget/' + encodeURIComponent(agentId) + '/session', { method: 'POST' });
@@ -174,33 +510,16 @@ export function renderEmbedWidgetScript() {
     };
     shadow.getElementById('vx-close').onclick = () => {
       open = false;
-      shadow.getElementById('vx-card').style.display = 'none';
+      card.style.display = 'none';
+      stopVoiceSession();
     };
-    shadow.getElementById('vx-form').onsubmit = async (e) => {
+    form.onsubmit = (e) => {
       e.preventDefault();
       const input = shadow.getElementById('vx-input');
-      const log = shadow.getElementById('vx-log');
       const q = input.value.trim();
       if (!q) return;
       input.value = '';
-      const uDiv = document.createElement('div');
-      uDiv.className = 'vx-msg vx-user';
-      uDiv.textContent = q;
-      log.appendChild(uDiv);
-      try {
-        const ansRes = await fetch(apiBase + '/api/public/voice/' + encodeURIComponent(agentId) + '/answer', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question: q, sessionId })
-        });
-        const ans = await ansRes.json();
-        const aDiv = document.createElement('div');
-        aDiv.className = 'vx-msg vx-agent';
-        aDiv.textContent = ans.answer || 'No response available.';
-        log.appendChild(aDiv);
-        log.scrollTop = log.scrollHeight;
-        speak(ans.answer);
-      } catch (_) {}
+      askAgent(q, false);
     };
   }
 

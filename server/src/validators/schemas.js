@@ -62,15 +62,8 @@ export function validateRegisterBody(body = {}) {
     );
   }
 
-  let plan = 'Starter';
-  if (body.plan && typeof body.plan === 'string') {
-    const normalizedPlan =
-      body.plan.trim().charAt(0).toUpperCase() + body.plan.trim().slice(1).toLowerCase();
-    if (PLANS[normalizedPlan]) plan = normalizedPlan;
-  }
-
   const name = body.name ? String(body.name).trim().slice(0, 80) : '';
-  return { companyName, email, password, name, plan };
+  return { companyName, email, password, name, plan: 'Free' };
 }
 
 export function validateLoginBody(body = {}) {

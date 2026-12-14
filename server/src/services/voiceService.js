@@ -117,13 +117,15 @@ export async function recordVoiceInteraction({
     timestamp: now.toISOString(),
   });
 
-  // Update business voice minute counter and agent counters
+  const tokensUsed = Number(ragResult.tokensUsed || 0);
+  // Update business voice minute counter, AI tokens, and agent counters
   await localStore.updateOne(
     'businesses',
     (b) => b.businessId === business.businessId,
     (b) => ({
       ...b,
       usedVoiceMinutes: Number(((b.usedVoiceMinutes || 0) + usageMinutesDelta).toFixed(2)),
+      usedAiTokens: (b.usedAiTokens || 0) + tokensUsed,
       updatedAt: now.toISOString(),
     })
   );
@@ -149,29 +151,50 @@ export async function recordVoiceInteraction({
   );
 
   if (business.webhookUrl && (ragResult.outcome === 'Handoff' || channel === 'widget')) {
-    dispatchWebhook(business.webhookUrl, {
-      event: ragResult.outcome === 'Handoff' ? 'voice.handoff' : 'voice.session_completed',
-      businessId: business.businessId,
-      agentId: agent.id,
-      sessionId: sessionRecord.id,
-      outcome: ragResult.outcome,
-      confidence: ragResult.confidence,
-      sourcePdf,
-      timestamp: sessionRecord.timestampIso,
-    }).catch(() => {});
+    const eventName = ragResult.outcome === 'Handoff' ? 'voice.handoff' : 'voice.session_completed';
+    dispatchWebhook(
+      business.webhookUrl,
+      {
+        event: eventName,
+        businessId: business.businessId,
+        agentId: agent.id,
+        sessionId: sessionRecord.id,
+        outcome: ragResult.outcome,
+        confidence: ragResult.confidence,
+        sourcePdf,
+        timestamp: sessionRecord.timestampIso,
+      },
+      business.apiKey
+    ).catch(() => {});
   }
 
   return sessionRecord;
 }
 
-async function dispatchWebhook(url, payload) {
+async function dispatchWebhook(url, payload, signingSecret) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3500);
+  const body = JSON.stringify(payload);
+  const ts = Math.floor(Date.now() / 1000);
+  const headers = {
+    'Content-Type': 'application/json',
+    'User-Agent': 'Voxly-Webhook/1.0',
+    'X-Voxly-Event': payload.event,
+  };
+
+  if (signingSecret) {
+    const sig = crypto
+      .createHmac('sha256', signingSecret)
+      .update(`${ts}.${body}`)
+      .digest('hex');
+    headers['X-Voxly-Signature'] = `t=${ts},v1=${sig}`;
+  }
+
   try {
     await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'User-Agent': 'Voxly-Webhook/1.0' },
-      body: JSON.stringify(payload),
+      headers,
+      body,
       signal: controller.signal,
     });
   } finally {

@@ -3,12 +3,16 @@ import { localStore } from './storage/localStore.js';
 import { createApp } from './app.js';
 
 async function bootstrap() {
+  if (env.isProd && env.sessionSecret.includes('change-in-production')) {
+    console.warn('[voxly-backend] WARNING: Using default SESSION_SECRET in production. Set a strong secret in .env.');
+  }
+
   await localStore.init();
   const app = createApp();
 
   const server = app.listen(env.port, env.host, () => {
     console.log(
-      `[voxly-backend] Listening on http://localhost:${env.port} (storage: ${localStore.baseDir})`
+      `[voxly-backend] Listening on http://localhost:${env.port} (storage: ${localStore.baseDir}, groq: ${env.groqApiKey ? 'enabled' : 'local-fallback'})`
     );
   });
 

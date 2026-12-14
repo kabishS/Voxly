@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { env } from '../config/env.js';
 import { localStore } from '../storage/localStore.js';
 import {
   assertWidgetOriginAllowed,
@@ -82,6 +83,6 @@ export async function startPublicWidgetSession(req, res) {
 
 export async function serveWidgetScript(_req, res) {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Cache-Control', env.isProd ? 'public, max-age=300' : 'no-cache');
   res.status(200).send(renderEmbedWidgetScript());
 }

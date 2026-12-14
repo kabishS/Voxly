@@ -8,7 +8,15 @@ import { Modal } from '../components/Modals';
 
 export default function Settings() {
   const navigate = useNavigate();
-  const { workspace, theme, toggleTheme, updateWorkspace, deleteWorkspace, rotateApiKey, showToast } = useVoxly();
+  const {
+    workspace,
+    theme,
+    toggleTheme,
+    updateWorkspace,
+    deleteWorkspace,
+    rotateApiKey,
+    showToast,
+  } = useVoxly();
 
   const [orgName, setOrgName] = useState(workspace.name);
   const [fallbackEmail, setFallbackEmail] = useState(workspace.fallbackEmail);
@@ -250,18 +258,20 @@ export default function Settings() {
       </section>
 
       {/* Danger Zone */}
-      <section className="vox-card vox-card--danger flex-between flex-wrap">
-        <div className="stack-xs">
-          <h2 className="text-title-lg" style={{ color: 'var(--color-error)' }}>
+      <section className="vox-card vox-card--danger">
+        <div className="flex-between flex-wrap" style={{ width: '100%' }}>
+          <div className="stack-xs">
+            <h2 className="text-title-lg" style={{ color: 'var(--color-error)' }}>
+              Delete workspace
+            </h2>
+            <p className="text-body-md muted-text">
+              Permanently remove all voice agents, indexed PDFs, and call logs.
+            </p>
+          </div>
+          <Button variant="danger" onClick={() => setDeleteOpen(true)}>
             Delete workspace
-          </h2>
-          <p className="text-body-md muted-text">
-            Permanently remove all voice agents, indexed PDFs, and call logs.
-          </p>
+          </Button>
         </div>
-        <Button variant="danger" onClick={() => setDeleteOpen(true)}>
-          Delete workspace
-        </Button>
       </section>
 
       {/* Rotate Key Confirmation */}
@@ -297,6 +307,8 @@ export default function Settings() {
       >
         <form className="stack-md" onSubmit={handleConfirmDelete}>
           <input
+            id="delete-confirm-input"
+            name="deleteConfirm"
             type="text"
             className="field-input"
             placeholder="Type DELETE to confirm"

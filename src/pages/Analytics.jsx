@@ -62,6 +62,8 @@ export default function Analytics() {
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
           <select
+            id="analytics-agent-filter"
+            name="agentFilter"
             aria-label="Filter analytics by Voice Agent"
             className="field-select"
             style={{ width: 'auto', padding: '7px 12px' }}

@@ -11,6 +11,9 @@ const COLLECTIONS = [
   'chunks',
   'sessions',
   'usage',
+  'payments',
+  'customPlans',
+  'pricingRates',
   'inquiries',
   'passwordResets',
 ];
@@ -66,8 +69,31 @@ class LocalStore {
   async _atomicWriteJson(filePath, data) {
     const tmpPath = `${filePath}.tmp.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
     const payload = JSON.stringify(data, null, 2);
+    const retryDelaysMs = [25, 50, 100, 150, 200, 300];
+    const isTransientLock = (err) =>
+      err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES');
+
     await fs.writeFile(tmpPath, payload, 'utf8');
-    await fs.rename(tmpPath, filePath);
+    try {
+      for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
+        try {
+          await fs.rename(tmpPath, filePath);
+          return;
+        } catch (err) {
+          if (!isTransientLock(err)) throw err;
+          if (attempt < retryDelaysMs.length) {
+            await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
+          } else {
+            // OneDrive / AV scanners on Windows can briefly hold a handle on the target file during rename;
+            // fall back to direct overwrite so writes do not fail.
+            await fs.writeFile(filePath, payload, 'utf8');
+            return;
+          }
+        }
+      }
+    } finally {
+      await fs.unlink(tmpPath).catch(() => {});
+    }
   }
 
   async _enqueue(collection, taskFn) {
@@ -186,13 +212,18 @@ class LocalStore {
     return { targetDir, targetFile, storageKey: path.posix.join(safeBiz, safeFile) };
   }
 
-  async savePdfBuffer(businessId, documentId, buffer) {
+  async saveSourceBuffer(businessId, documentId, buffer, ext = 'bin') {
     await this.init();
-    const fileName = `${documentId}.pdf`;
+    const cleanExt = String(ext || 'bin').replace(/[^a-zA-Z0-9]/g, '') || 'bin';
+    const fileName = `${documentId}.${cleanExt}`;
     const { targetDir, targetFile, storageKey } = this._resolveSafeUploadPath(businessId, fileName);
     await fs.mkdir(targetDir, { recursive: true });
     await fs.writeFile(targetFile, buffer);
     return { storageKey, filePath: targetFile };
+  }
+
+  async savePdfBuffer(businessId, documentId, buffer) {
+    return this.saveSourceBuffer(businessId, documentId, buffer, 'pdf');
   }
 
   async readPdfBuffer(storageKey) {

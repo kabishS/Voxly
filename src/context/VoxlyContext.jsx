@@ -1,12 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { NEURAL_VOICES } from '../data/voices';
-import {
-  MOCK_AGENTS,
-  MOCK_ANALYTICS,
-  MOCK_DOCUMENTS,
-  MOCK_WORKSPACE,
-} from '../data/mockData';
 import { isApiConfigured, voxlyApi } from '../services/api';
+import { openRazorpayCheckout } from '../utils/razorpay';
 
 const VoxlyContext = createContext(null);
 
@@ -14,12 +9,15 @@ const EMPTY_WORKSPACE = {
   businessId: '',
   name: '',
   shortName: 'Workspace',
-  plan: 'Starter',
+  plan: 'Free',
   fallbackEmail: '',
   timezone: 'UTC',
   usedVoiceMinutes: 0,
-  maxVoiceMinutes: 100,
+  maxVoiceMinutes: 10,
+  usedAiTokens: 0,
+  maxAiTokens: 10000,
   agentLimit: 1,
+  embedLimit: 1,
   storeTranscripts: true,
   piiRedaction: true,
   apiKey: '',
@@ -51,15 +49,11 @@ export function VoxlyProvider({ children }) {
   });
 
   const [user, setUser] = useState(null);
-  const [workspace, setWorkspace] = useState(() =>
-    isApiConfigured() ? EMPTY_WORKSPACE : MOCK_WORKSPACE
-  );
-  const [agents, setAgents] = useState(() => (isApiConfigured() ? [] : MOCK_AGENTS));
-  const [documents, setDocuments] = useState(() => (isApiConfigured() ? [] : MOCK_DOCUMENTS));
+  const [workspace, setWorkspace] = useState(EMPTY_WORKSPACE);
+  const [agents, setAgents] = useState([]);
+  const [documents, setDocuments] = useState([]);
   const [selectedAgentId, setSelectedAgentId] = useState(null);
-  const [analyticsByRange, setAnalyticsByRange] = useState(() =>
-    isApiConfigured() ? {} : MOCK_ANALYTICS
-  );
+  const [analyticsByRange, setAnalyticsByRange] = useState({});
   const [loading, setLoading] = useState(() => isApiConfigured());
 
   // Global modal triggers (available from Top Header on every dashboard page)
@@ -94,27 +88,29 @@ export function VoxlyProvider({ children }) {
 
   const refreshWorkspaceData = useCallback(async () => {
     if (!isApiConfigured()) {
-      setWorkspace(MOCK_WORKSPACE);
-      setAgents(MOCK_AGENTS);
-      setDocuments(MOCK_DOCUMENTS);
-      setSelectedAgentId((prev) => prev || MOCK_AGENTS[0]?.id || null);
-      setAnalyticsByRange(MOCK_ANALYTICS);
       setLoading(false);
       return;
     }
 
     setLoading(true);
     try {
-      const [meRes, bizRes, agentsRes] = await Promise.allSettled([
-        voxlyApi.auth.me(),
+      const sessionRes = await voxlyApi.auth.session();
+      if (!sessionRes?.authenticated || !sessionRes?.user) {
+        setUser(null);
+        setWorkspace(EMPTY_WORKSPACE);
+        setAgents([]);
+        setDocuments([]);
+        setSelectedAgentId(null);
+        setAnalyticsByRange({});
+        return;
+      }
+
+      setUser(sessionRes.user);
+
+      const [bizRes, agentsRes] = await Promise.allSettled([
         voxlyApi.business.get(),
         voxlyApi.agents.list(),
       ]);
-
-      if (meRes.status === 'fulfilled' && meRes.value) {
-        const u = meRes.value.user || meRes.value;
-        setUser(u);
-      }
 
       if (bizRes.status === 'fulfilled' && bizRes.value) {
         const b = bizRes.value.business || bizRes.value;
@@ -155,9 +151,8 @@ export function VoxlyProvider({ children }) {
   const fetchAnalytics = useCallback(
     async (range = '30d') => {
       if (!isApiConfigured()) {
-        const normalized = MOCK_ANALYTICS[range] || EMPTY_ANALYTICS;
-        setAnalyticsByRange((prev) => ({ ...prev, [range]: normalized }));
-        return normalized;
+        setAnalyticsByRange((prev) => ({ ...prev, [range]: EMPTY_ANALYTICS }));
+        return EMPTY_ANALYTICS;
       }
       try {
         const data = await voxlyApi.analytics.overview(range);
@@ -303,18 +298,33 @@ export function VoxlyProvider({ children }) {
       const validFiles = [];
       const errors = [];
 
+      const detectType = (file) => {
+        const lower = String(file.name || '').toLowerCase();
+        const mime = String(file.type || '').toLowerCase();
+        if (lower.endsWith('.pdf') || mime === 'application/pdf') return 'pdf';
+        if (lower.endsWith('.csv') || mime === 'text/csv' || mime === 'application/csv') return 'csv';
+        if (
+          lower.endsWith('.xlsx') ||
+          lower.endsWith('.xls') ||
+          mime.includes('spreadsheetml') ||
+          mime === 'application/vnd.ms-excel'
+        ) {
+          return 'excel';
+        }
+        return null;
+      };
+
       Array.from(files).forEach((file) => {
-        const isPdf =
-          file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-        if (!isPdf) {
-          errors.push(`${file.name}: Only PDF files are supported.`);
+        const detected = detectType(file);
+        if (!detected) {
+          errors.push(`${file.name}: Supported formats are PDF, CSV, and Excel (.xlsx, .xls).`);
           return;
         }
         if (file.size > 25 * 1024 * 1024) {
           errors.push(`${file.name}: Exceeds 25 MB limit.`);
           return;
         }
-        validFiles.push(file);
+        validFiles.push({ file, sourceType: detected });
       });
 
       if (validFiles.length === 0) {
@@ -325,10 +335,10 @@ export function VoxlyProvider({ children }) {
 
       if (isApiConfigured()) {
         if (!targetAgentId) {
-          return { added: 0, errors: ['Create a Voice Agent before uploading PDFs.'] };
+          return { added: 0, errors: ['Create a Voice Agent before adding Knowledge Base sources.'] };
         }
         const uploadedDocs = [];
-        for (const file of validFiles) {
+        for (const { file } of validFiles) {
           const formData = new FormData();
           formData.append('file', file);
           formData.append('category', category);
@@ -343,19 +353,20 @@ export function VoxlyProvider({ children }) {
         if (uploadedDocs.length > 0) {
           setDocuments((prev) => [...uploadedDocs, ...prev]);
           showToast(
-            `Uploaded ${uploadedDocs.length} PDF${uploadedDocs.length > 1 ? 's' : ''} for indexing`
+            `Indexed ${uploadedDocs.length} Knowledge Base file${uploadedDocs.length > 1 ? 's' : ''}`
           );
         }
         return { added: uploadedDocs.length, errors };
       }
 
-      const newDocs = validFiles.map((file, idx) => {
+      const newDocs = validFiles.map(({ file, sourceType }, idx) => {
         const kb = file.size / 1024;
         const sizeLabel =
           kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(kb))} KB`;
         return {
           id: `doc_${Date.now()}_${idx}`,
           fileName: file.name,
+          sourceType,
           category,
           agentId: targetAgentId,
           chunks: 0,
@@ -369,9 +380,58 @@ export function VoxlyProvider({ children }) {
 
       setDocuments((prev) => [...newDocs, ...prev]);
       showToast(
-        `Queued ${newDocs.length} PDF${newDocs.length > 1 ? 's' : ''} (connect backend to index)`
+        `Queued ${newDocs.length} file${newDocs.length > 1 ? 's' : ''} (connect backend to index)`
       );
       return { added: newDocs.length, errors };
+    },
+    [primaryAgent, showToast]
+  );
+
+  const addWebsiteSource = useCallback(
+    async ({ url, title, agentId, category = 'Help & FAQs' }) => {
+      const targetAgentId = agentId || primaryAgent?.id || '';
+      if (!targetAgentId) {
+        throw new Error('Create a Voice Agent before adding a website URL.');
+      }
+      const res = await voxlyApi.documents.upload(targetAgentId, {
+        sourceType: 'url',
+        url: String(url || '').trim(),
+        title: String(title || '').trim(),
+        category,
+      });
+      const doc = res?.document || res;
+      if (doc) {
+        setDocuments((prev) => [doc, ...prev]);
+        showToast(
+          doc.status === 'Failed'
+            ? doc.errorMessage || 'Website indexing failed'
+            : `Indexed website: ${doc.fileName}`,
+          doc.status === 'Failed' ? 'error' : 'default'
+        );
+      }
+      return doc;
+    },
+    [primaryAgent, showToast]
+  );
+
+  const addTextSource = useCallback(
+    async ({ title, content, agentId, category = 'Help & FAQs' }) => {
+      const targetAgentId = agentId || primaryAgent?.id || '';
+      if (!targetAgentId) {
+        throw new Error('Create a Voice Agent before adding a text feed.');
+      }
+      const res = await voxlyApi.documents.upload(targetAgentId, {
+        sourceType: 'text',
+        title: String(title || '').trim(),
+        content: String(content || '').trim(),
+        category,
+      });
+      const doc = res?.document || res;
+      if (doc) {
+        setDocuments((prev) => [doc, ...prev]);
+        showToast(`Indexed text entry: ${doc.fileName}`);
+      }
+      return doc;
     },
     [primaryAgent, showToast]
   );
@@ -479,6 +539,40 @@ export function VoxlyProvider({ children }) {
     return '';
   }, [showToast]);
 
+  const upgradePlan = useCallback(
+    async (planName, customConfig = null) => {
+      const payload = customConfig ? { plan: planName, customConfig } : { plan: planName };
+      const orderRes = await voxlyApi.billing.createOrder(payload);
+      if (orderRes?.freePlan) {
+        if (orderRes.business) {
+          setWorkspace((prev) => ({ ...prev, ...orderRes.business }));
+        }
+        showToast(`Switched to ${orderRes.plan?.name || 'Free'} plan`);
+        return orderRes;
+      }
+
+      const payment = await openRazorpayCheckout({
+        keyId: orderRes.keyId,
+        order: orderRes.order,
+        plan: orderRes.plan,
+        prefill: orderRes.prefill,
+      });
+
+      const verified = await voxlyApi.billing.verifyPayment({
+        ...payment,
+        plan: orderRes.plan?.name || planName,
+        ...(customConfig ? { customConfig } : {}),
+      });
+
+      if (verified?.business) {
+        setWorkspace((prev) => ({ ...prev, ...verified.business }));
+      }
+      showToast(`Upgraded to ${verified?.plan?.name || planName} plan!`);
+      return verified;
+    },
+    [showToast]
+  );
+
   const authenticateUser = useCallback(
     async ({ mode, email, password, companyName, plan }) => {
       const cleanEmail = email?.trim() || '';
@@ -533,10 +627,7 @@ export function VoxlyProvider({ children }) {
     [refreshWorkspaceData, showToast]
   );
 
-  const deleteWorkspace = useCallback(async () => {
-    if (isApiConfigured()) {
-      await voxlyApi.business.remove();
-    }
+  const resetSessionState = useCallback(() => {
     setUser(null);
     setWorkspace(EMPTY_WORKSPACE);
     setAgents([]);
@@ -544,6 +635,13 @@ export function VoxlyProvider({ children }) {
     setSelectedAgentId(null);
     setAnalyticsByRange({});
   }, []);
+
+  const deleteWorkspace = useCallback(async () => {
+    if (isApiConfigured()) {
+      await voxlyApi.business.remove();
+    }
+    resetSessionState();
+  }, [resetSessionState]);
 
   const signOutUser = useCallback(async () => {
     if (isApiConfigured()) {
@@ -553,20 +651,15 @@ export function VoxlyProvider({ children }) {
         // Proceed with local cleanup
       }
     }
-    setUser(null);
-    setWorkspace(EMPTY_WORKSPACE);
-    setAgents([]);
-    setDocuments([]);
-    setSelectedAgentId(null);
-    setAnalyticsByRange({});
-  }, []);
+    resetSessionState();
+  }, [resetSessionState]);
 
   const testAgentQuery = useCallback(
-    async (agentId, message) => {
+    async (agentId, message, history = []) => {
       if (!isApiConfigured()) {
         throw new Error('Backend API is not configured. Set VITE_API_BASE_URL to test live RAG responses.');
       }
-      const res = await voxlyApi.agents.test(agentId, { message });
+      const res = await voxlyApi.agents.test(agentId, { message, history });
       // Refresh usage, agent call counts, and analytics in the background
       Promise.allSettled([
         voxlyApi.business.get().then((b) => {
@@ -611,7 +704,6 @@ export function VoxlyProvider({ children }) {
 
   const value = {
     theme,
-    setTheme,
     toggleTheme,
     isLiveApi: isApiConfigured(),
     loading,
@@ -630,12 +722,15 @@ export function VoxlyProvider({ children }) {
     updateAgent,
     deleteAgent,
     uploadDocuments,
+    addWebsiteSource,
+    addTextSource,
     reprocessDocument,
     reassignDocument,
     deleteDocument,
     updateWorkspace,
     deleteWorkspace,
     rotateApiKey,
+    upgradePlan,
     authenticateUser,
     signOutUser,
     testAgentQuery,

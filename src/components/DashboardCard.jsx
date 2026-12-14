@@ -29,11 +29,3 @@ export function KpiCard({ title, subtitle, value, delta, meta, icon }) {
     </article>
   );
 }
-
-export function SectionCard({ children, className = '', style = {} }) {
-  return (
-    <section className={`vox-card ${className}`} style={style}>
-      {children}
-    </section>
-  );
-}

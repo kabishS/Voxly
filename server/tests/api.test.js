@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import * as XLSX from 'xlsx';
+import { env } from '../src/config/env.js';
 import { localStore } from '../src/storage/localStore.js';
 import { createApp } from '../src/app.js';
 
@@ -94,6 +97,7 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
       companyName: 'Northstar Billing Inc.',
       email: 'owner@northstar.io',
       password: 'Password123!',
+      plan: 'Growth',
     }),
   });
   assert.equal(regA.status, 201);
@@ -101,6 +105,10 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   assert.ok(cookieA.includes('voxly_session='));
   const dataA = await regA.json();
   assert.equal(dataA.business.name, 'Northstar Billing Inc.');
+  assert.equal(dataA.business.plan, 'Free');
+  assert.equal(dataA.business.agentLimit, 1);
+  assert.equal(dataA.business.maxVoiceMinutes, 10);
+  assert.equal(dataA.business.maxAiTokens, 10000);
   assert.ok(dataA.business.apiKey.startsWith('vx_live_'));
 
   // Duplicate email rejected
@@ -246,17 +254,122 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   const scriptText = await scriptRes.text();
   assert.ok(scriptText.includes('voxly-voice-widget-host'));
 
+  // 7b. Multi-source Knowledge Base ingestion (CSV, Excel, Text feed, URL safety)
+  const csvForm = new FormData();
+  csvForm.append(
+    'file',
+    new Blob(['Model,Price,WaterResistance\nChronos Diver,850 USD,300m'], { type: 'text/csv' }),
+    'watches.csv'
+  );
+  csvForm.append('category', 'Pricing & Plans');
+  const csvRes = await fetch(`${baseUrl}/api/agents/${agentA.id}/documents`, {
+    method: 'POST',
+    headers: { Cookie: cookieA },
+    body: csvForm,
+  });
+  assert.equal(csvRes.status, 201);
+  const { document: csvDoc } = await csvRes.json();
+  assert.equal(csvDoc.sourceType, 'csv');
+  assert.equal(csvDoc.status, 'Indexed');
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['Service', 'Cost'],
+    ['Quartz Battery Replacement', '$35'],
+  ]);
+  XLSX.utils.book_append_sheet(wb, ws, 'Servicing');
+  const xlsxBuf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  const xlsxForm = new FormData();
+  xlsxForm.append(
+    'file',
+    new Blob([xlsxBuf], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    }),
+    'servicing.xlsx'
+  );
+  const xlsxRes = await fetch(`${baseUrl}/api/agents/${agentA.id}/documents`, {
+    method: 'POST',
+    headers: { Cookie: cookieA },
+    body: xlsxForm,
+  });
+  assert.equal(xlsxRes.status, 201);
+  const { document: xlsxDoc } = await xlsxRes.json();
+  assert.equal(xlsxDoc.sourceType, 'excel');
+  assert.equal(xlsxDoc.status, 'Indexed');
+
+  const textRes = await fetch(`${baseUrl}/api/agents/${agentA.id}/documents`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+    body: JSON.stringify({
+      sourceType: 'text',
+      title: 'Store Support Hours',
+      content: 'Our Geneva showroom is open Monday through Saturday from 9 AM to 7 PM EST.',
+      category: 'Help & FAQs',
+    }),
+  });
+  assert.equal(textRes.status, 201);
+  const { document: textDoc } = await textRes.json();
+  assert.equal(textDoc.sourceType, 'text');
+  assert.equal(textDoc.status, 'Indexed');
+
+  const textRagRes = await fetch(`${baseUrl}/api/agents/${agentA.id}/test`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+    body: JSON.stringify({ message: 'When is the Geneva showroom open?' }),
+  });
+  assert.equal(textRagRes.status, 200);
+  const textRagData = await textRagRes.json();
+  assert.ok(textRagData.answer.toLowerCase().includes('monday') || textRagData.answer.includes('9'));
+
+  // Clean up extra test docs so analytics/other checks remain unaffected in count
+  await Promise.all([
+    fetch(`${baseUrl}/api/documents/${csvDoc.id}`, { method: 'DELETE', headers: { Cookie: cookieA } }),
+    fetch(`${baseUrl}/api/documents/${xlsxDoc.id}`, { method: 'DELETE', headers: { Cookie: cookieA } }),
+    fetch(`${baseUrl}/api/documents/${textDoc.id}`, { method: 'DELETE', headers: { Cookie: cookieA } }),
+  ]);
+
   // 8. Analytics reflects recorded sessions
   const analyticsRes = await fetch(`${baseUrl}/api/analytics/overview?range=30d`, {
     headers: { Cookie: cookieA },
   });
   assert.equal(analyticsRes.status, 200);
   const analytics = await analyticsRes.json();
-  assert.equal(analytics.totalCalls, '2');
+  assert.equal(analytics.totalCalls, '3');
   assert.ok(analytics.bars.length > 0);
-  assert.equal(analytics.recentSessions.length, 2);
+  assert.equal(analytics.recentSessions.length, 3);
 
-  // 9. Document reassignment, reprocess, x-api-key auth, PII redaction, and paused agent guard
+  // 9. Free plan enforces 1-agent limit; upgrade to Growth via Razorpay signature verification allows 2nd agent
+  const freeBlockedAgent = await fetch(`${baseUrl}/api/agents`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+    body: JSON.stringify({
+      name: 'Blocked Agent',
+      voiceId: 'marcus',
+      description: 'Should be blocked on Free plan.',
+    }),
+  });
+  assert.equal(freeBlockedAgent.status, 403);
+
+  const upOrderId = 'order_growth_test_01';
+  const upPayId = 'pay_growth_test_01';
+  const upSig = crypto
+    .createHmac('sha256', env.razorpayKeySecret || 'test-secret')
+    .update(`${upOrderId}|${upPayId}`)
+    .digest('hex');
+  if (env.razorpayKeySecret) {
+    const upRes = await fetch(`${baseUrl}/api/billing/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieA },
+      body: JSON.stringify({
+        razorpay_order_id: upOrderId,
+        razorpay_payment_id: upPayId,
+        razorpay_signature: upSig,
+        plan: 'Growth',
+      }),
+    });
+    assert.equal(upRes.status, 200);
+  }
+
   const createAgent2Res = await fetch(`${baseUrl}/api/agents`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookieA },
@@ -412,4 +525,130 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   const googleUser = await googleMe.json();
   assert.equal(googleUser.user.email, 'google.user@acme.io');
   assert.equal(googleUser.user.authProvider, 'google');
+
+  // 13. Billing plans & Razorpay signature verification
+  const plansRes = await fetch(`${baseUrl}/api/billing/plans`);
+  assert.equal(plansRes.status, 200);
+  const plansData = await plansRes.json();
+  assert.equal(plansData.plans.length, 4);
+  assert.deepEqual(
+    plansData.plans.map((p) => [p.name, p.priceInr]),
+    [
+      ['Free', 0],
+      ['Starter', 499],
+      ['Growth', 1499],
+      ['Business', 2999],
+    ]
+  );
+
+  if (env.razorpayKeySecret) {
+    const orderId = 'order_test_123456';
+    const paymentId = 'pay_test_654321';
+    const sig = crypto
+      .createHmac('sha256', env.razorpayKeySecret)
+      .update(`${orderId}|${paymentId}`)
+      .digest('hex');
+
+    const verifyRes = await fetch(`${baseUrl}/api/billing/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: googleSessionCookie },
+      body: JSON.stringify({
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        razorpay_signature: sig,
+        plan: 'Business',
+      }),
+    });
+    assert.equal(verifyRes.status, 200);
+    const verified = await verifyRes.json();
+    assert.equal(verified.business.plan, 'Business');
+    assert.equal(verified.business.agentLimit, 10);
+    assert.equal(verified.business.maxVoiceMinutes, 1000);
+    assert.equal(verified.business.maxAiTokens, 1000000);
+  }
+
+  // 14. Custom Plan – server-side quote, limit validation, configurable admin rates, and activation
+  assert.equal(plansData.customPlan.title, 'Custom Plan – Build Your Own Plan');
+
+  const invalidQuoteRes = await fetch(`${baseUrl}/api/billing/custom/quote`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      voiceAgents: 999,
+      aiTokens: 200000,
+      voiceMinutes: 180,
+      kbFiles: 50,
+      websiteEmbeds: 2,
+    }),
+  });
+  assert.equal(invalidQuoteRes.status, 400);
+
+  const customCfg = {
+    voiceAgents: 4,
+    aiTokens: 400000,
+    voiceMinutes: 300,
+    kbFiles: 100,
+    websiteEmbeds: 5,
+  };
+  const quoteRes1 = await fetch(`${baseUrl}/api/billing/custom/quote`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ customConfig: customCfg }),
+  });
+  assert.equal(quoteRes1.status, 200);
+  const quote1 = await quoteRes1.json();
+  assert.ok(quote1.totalInr > 0);
+  assert.equal(quote1.breakdown.length, 6);
+
+  // Update backend configurable rate and verify quote updates immediately
+  const patchRateRes = await fetch(`${baseUrl}/api/billing/admin/rates`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Cookie: googleSessionCookie },
+    body: JSON.stringify({ perVoiceAgentInr: 200 }),
+  });
+  assert.equal(patchRateRes.status, 200);
+  const quoteRes2 = await fetch(`${baseUrl}/api/billing/custom/quote`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ customConfig: customCfg }),
+  });
+  const quote2 = await quoteRes2.json();
+  assert.equal(quote2.totalInr, quote1.totalInr + 4 * 50);
+
+  if (env.razorpayKeySecret) {
+    const cOrderId = 'order_custom_999';
+    const cPayId = 'pay_custom_999';
+    const cSig = crypto
+      .createHmac('sha256', env.razorpayKeySecret)
+      .update(`${cOrderId}|${cPayId}`)
+      .digest('hex');
+
+    const cVerifyRes = await fetch(`${baseUrl}/api/billing/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: googleSessionCookie },
+      body: JSON.stringify({
+        razorpay_order_id: cOrderId,
+        razorpay_payment_id: cPayId,
+        razorpay_signature: cSig,
+        plan: 'Custom',
+        customConfig: customCfg,
+      }),
+    });
+    assert.equal(cVerifyRes.status, 200);
+    const cVerified = await cVerifyRes.json();
+    assert.equal(cVerified.business.plan, 'Custom');
+    assert.equal(cVerified.business.agentLimit, 4);
+    assert.equal(cVerified.business.maxAiTokens, 400000);
+    assert.equal(cVerified.business.maxVoiceMinutes, 300);
+    assert.equal(cVerified.business.maxDocuments, 100);
+    assert.equal(cVerified.business.embedLimit, 5);
+
+    const savedCustomRes = await fetch(`${baseUrl}/api/billing/custom`, {
+      headers: { Cookie: googleSessionCookie },
+    });
+    assert.equal(savedCustomRes.status, 200);
+    const savedCustomData = await savedCustomRes.json();
+    assert.deepEqual(savedCustomData.customPlan.config, customCfg);
+    assert.equal(savedCustomData.customPlan.totalInr, quote2.totalInr);
+  }
 });

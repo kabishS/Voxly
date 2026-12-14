@@ -13,15 +13,17 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { VOXLY_PLANS } from '../data/plans';
 import { useVoxly } from '../context/VoxlyContext';
 import { isApiConfigured, voxlyApi } from '../services/api';
 import { Badge, Button, ThemeToggleButton } from '../components/Buttons';
+import { CustomPlanBuilder, savePendingCustomPlan } from '../components/CustomPlanBuilder';
 import { Modal } from '../components/Modals';
 import { VoxlyLogo, WaveformBars } from '../components/VoxlyLogo';
 
 export default function LandingPage() {
   const navigate = useNavigate();
-  const { showToast, toast } = useVoxly();
+  const { user, showToast, toast } = useVoxly();
   const [samplePlaying, setSamplePlaying] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -444,76 +446,83 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Pricing Preview */}
+        {/* Pricing Section */}
         <section id="pricing" className="site-container landing-section" style={{ paddingTop: 16 }}>
           <div className="stack-lg">
-            <div className="stack-xs">
-              <h2 className="text-headline-md" style={{ color: 'var(--color-on-surface)' }}>
-                Predictable voice-minute pricing
-              </h2>
-              <p className="text-body-lg muted-text">
-                Start free with 100 voice minutes, then scale as call volume grows.
-              </p>
+            <div className="flex-between flex-wrap">
+              <div className="stack-xs">
+                <h2 className="text-headline-md" style={{ color: 'var(--color-on-surface)' }}>
+                  Simple, transparent plans
+                </h2>
+                <p className="text-body-lg muted-text">
+                  Start on the Free plan and upgrade anytime with Razorpay.
+                </p>
+              </div>
+              <Button variant="secondary" onClick={() => setContactOpen(true)}>
+                Contact Enterprise Sales
+              </Button>
             </div>
 
-            <div className="grid-3">
-              <article className="vox-card" style={{ justifyContent: 'space-between', gap: 24 }}>
-                <div className="stack-sm">
-                  <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-                    Starter
-                  </h3>
-                  <p className="text-headline-lg tabular-nums" style={{ color: 'var(--color-on-surface)' }}>
-                    $49<span className="text-body-md muted-text"> / mo</span>
-                  </p>
-                  <p className="text-body-md muted-text">
-                    1,000 voice minutes, 1 AI agent, up to 10 PDF documents.
-                  </p>
-                </div>
-                <Link to="/auth?mode=signup&plan=starter" className="btn btn-secondary btn-full">
-                  Start Starter trial
-                </Link>
-              </article>
+            <div className="grid-4">
+              {VOXLY_PLANS.map((plan) => (
+                <article
+                  key={plan.id}
+                  className={`vox-card ${plan.featured ? 'vox-card--featured' : ''}`}
+                  style={{ justifyContent: 'space-between', gap: 20 }}
+                >
+                  <div className="stack-md">
+                    <div className="flex-between">
+                      <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+                        {plan.name}
+                      </h3>
+                      {plan.badge && <Badge tone="info">{plan.badge}</Badge>}
+                    </div>
 
-              <article
-                className="vox-card vox-card--featured"
-                style={{ justifyContent: 'space-between', gap: 24 }}
-              >
-                <div className="stack-sm">
-                  <div className="flex-between">
-                    <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-                      Pro
-                    </h3>
-                    <Badge tone="info">Most popular</Badge>
+                    <p className="text-headline-lg tabular-nums" style={{ color: 'var(--color-on-surface)' }}>
+                      {plan.price}
+                      <span className="text-body-md muted-text">{plan.period}</span>
+                    </p>
+
+                    <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                      {plan.features.map((feat) => (
+                        <li
+                          key={feat}
+                          className="text-body-md muted-text"
+                          style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                        >
+                          <CheckCircle2
+                            size={15}
+                            className="primary-text"
+                            style={{ flexShrink: 0 }}
+                            aria-hidden="true"
+                          />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <p className="text-headline-lg tabular-nums" style={{ color: 'var(--color-on-surface)' }}>
-                    $149<span className="text-body-md muted-text"> / mo</span>
-                  </p>
-                  <p className="text-body-md muted-text">
-                    5,000 voice minutes, 5 AI agents, unlimited PDFs, custom widget branding.
-                  </p>
-                </div>
-                <Link to="/auth?mode=signup&plan=pro" className="btn btn-primary btn-full">
-                  Start Pro trial
-                </Link>
-              </article>
 
-              <article className="vox-card" style={{ justifyContent: 'space-between', gap: 24 }}>
-                <div className="stack-sm">
-                  <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-                    Enterprise
-                  </h3>
-                  <p className="text-headline-lg" style={{ color: 'var(--color-on-surface)' }}>
-                    Custom
-                  </p>
-                  <p className="text-body-md muted-text">
-                    Dedicated low-latency cluster, SIP trunking, SOC 2 &amp; HIPAA compliance.
-                  </p>
-                </div>
-                <Button variant="secondary" fullWidth onClick={() => setContactOpen(true)}>
-                  Contact sales
-                </Button>
-              </article>
+                  <Link
+                    to={`/auth?mode=signup&plan=${plan.id.toLowerCase()}`}
+                    className={`btn ${plan.featured ? 'btn-primary' : 'btn-secondary'} btn-full`}
+                  >
+                    {plan.ctaLabel}
+                  </Link>
+                </article>
+              ))}
             </div>
+
+            <CustomPlanBuilder
+              ctaLabel="Continue with Custom Plan"
+              onContinue={(customCfg) => {
+                savePendingCustomPlan(customCfg);
+                if (user) {
+                  navigate('/billing?upgrade=custom');
+                } else {
+                  navigate('/auth?mode=signup&plan=custom');
+                }
+              }}
+            />
           </div>
         </section>
       </main>

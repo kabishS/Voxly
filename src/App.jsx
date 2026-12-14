@@ -9,6 +9,7 @@ import VoiceAgents from './pages/VoiceAgents';
 import VoiceStudio from './pages/VoiceStudio';
 import EmbedIntegration from './pages/EmbedIntegration';
 import Analytics from './pages/Analytics';
+import Billing from './pages/Billing';
 import Settings from './pages/Settings';
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/voice-studio" element={<VoiceStudio />} />
           <Route path="/embed" element={<EmbedIntegration />} />
           <Route path="/analytics" element={<Analytics />} />
+          <Route path="/billing" element={<Billing />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

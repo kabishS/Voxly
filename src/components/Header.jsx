@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AudioLines, ExternalLink, FileUp, LogOut, Menu, Mic, Settings } from 'lucide-react';
+import { AudioLines, CreditCard, ExternalLink, FileUp, LogOut, Menu, Mic, Settings } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
 import { Badge, Button, ThemeToggleButton } from './Buttons';
 
@@ -65,7 +65,7 @@ export function Header({ title, onOpenMobileMenu }) {
           onClick={openUploadModal}
         >
           <FileUp size={16} aria-hidden="true" />
-          <span>Upload PDF</span>
+          <span>Add knowledge</span>
         </Button>
 
         <Button
@@ -99,6 +99,19 @@ export function Header({ title, onOpenMobileMenu }) {
                   {workspace.shortName} • {workspace.plan}
                 </div>
               </div>
+
+              <button
+                type="button"
+                className="dropdown-item"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate('/billing');
+                }}
+              >
+                <CreditCard size={15} aria-hidden="true" />
+                <span>Plan &amp; billing</span>
+              </button>
 
               <button
                 type="button"

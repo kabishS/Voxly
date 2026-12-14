@@ -1,14 +1,16 @@
 import crypto from 'node:crypto';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import * as XLSX from 'xlsx';
 import { CHUNK_CONFIG } from '../config/constants.js';
 import { localStore } from '../storage/localStore.js';
 
 const STOPWORDS = new Set([
-  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'but', 'by', 'for', 'from',
-  'has', 'have', 'he', 'in', 'is', 'it', 'its', 'of', 'on', 'or', 'that',
-  'the', 'to', 'was', 'were', 'will', 'with', 'you', 'your', 'we', 'our',
-  'this', 'these', 'those', 'can', 'could', 'would', 'should', 'what',
-  'when', 'where', 'which', 'who', 'why', 'how', 'do', 'does', 'did',
+  'a', 'am', 'an', 'and', 'are', 'as', 'at', 'be', 'but', 'by', 'for', 'from',
+  'has', 'have', 'he', 'hello', 'hey', 'hi', 'in', 'is', 'it', 'its', 'me', 'my',
+  'no', 'of', 'ok', 'on', 'or', 'please', 'that', 'the', 'to', 'was', 'were',
+  'will', 'with', 'yes', 'you', 'your', 'we', 'our', 'this', 'these', 'those',
+  'can', 'could', 'would', 'should', 'what', 'when', 'where', 'which', 'who',
+  'why', 'how', 'do', 'does', 'did',
 ]);
 
 export function tokenizeText(text) {
@@ -146,9 +148,151 @@ export async function extractTextFromPdfBuffer(buffer) {
   }
 }
 
+export function extractTextFromSpreadsheetBuffer(buffer, sourceType = 'excel') {
+  const workbook = XLSX.read(buffer, {
+    type: sourceType === 'csv' ? 'string' : 'buffer',
+    raw: false,
+  });
+
+  const sections = [];
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) continue;
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+    if (!rows || rows.length === 0) continue;
+
+    const nonEmptyRows = rows.filter((row) =>
+      Array.isArray(row) && row.some((cell) => String(cell ?? '').trim() !== '')
+    );
+    if (nonEmptyRows.length === 0) continue;
+
+    const headers = nonEmptyRows[0].map((h) => String(h ?? '').trim());
+    const hasHeader = headers.some(Boolean) && nonEmptyRows.length > 1;
+    const dataRows = hasHeader ? nonEmptyRows.slice(1) : nonEmptyRows;
+
+    const lines = [];
+    if (workbook.SheetNames.length > 1) {
+      lines.push(`Sheet: ${sheetName}`);
+    }
+
+    for (const row of dataRows) {
+      if (hasHeader) {
+        const pairs = [];
+        for (let i = 0; i < row.length; i += 1) {
+          const val = String(row[i] ?? '').trim();
+          if (!val) continue;
+          const label = headers[i] || `Column ${i + 1}`;
+          pairs.push(`${label}: ${val}`);
+        }
+        if (pairs.length > 0) lines.push(pairs.join(' | '));
+      } else {
+        const vals = row.map((c) => String(c ?? '').trim()).filter(Boolean);
+        if (vals.length > 0) lines.push(vals.join(' | '));
+      }
+    }
+
+    if (lines.length > 0) {
+      sections.push(lines.join('\n'));
+    }
+  }
+
+  return {
+    text: cleanExtractedText(sections.join('\n\n')),
+    numPages: Math.max(1, workbook.SheetNames.length),
+  };
+}
+
+function isPrivateOrBlockedHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host.endsWith('.local') ||
+    host === '169.254.169.254'
+  ) {
+    return true;
+  }
+  if (/^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
+    return true;
+  }
+  return false;
+}
+
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code) || 32));
+}
+
+export async function extractTextFromWebsiteUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    throw new Error('Enter a valid website URL (including https:// or http://).');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Only http:// and https:// website URLs are supported.');
+  }
+  if (isPrivateOrBlockedHost(parsed.hostname)) {
+    throw new Error('Local or private network URLs are not allowed for website crawling.');
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(parsed.toString(), {
+      headers: {
+        'User-Agent': 'Voxly-KnowledgeBot/1.0 (+https://voxly.ai)',
+        Accept: 'text/html, text/plain, application/xhtml+xml',
+      },
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Website returned HTTP ${response.status}`);
+    }
+    const contentType = String(response.headers.get('content-type') || '').toLowerCase();
+    const rawBody = await response.text();
+
+    if (contentType.includes('text/plain')) {
+      return {
+        title: parsed.hostname,
+        text: cleanExtractedText(rawBody),
+        numPages: 1,
+      };
+    }
+
+    const titleMatch = rawBody.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = titleMatch ? cleanExtractedText(decodeHtmlEntities(titleMatch[1])) : parsed.hostname;
+
+    const stripped = rawBody
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style|noscript|svg|iframe)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<\/(p|div|li|tr|h[1-6]|section|article|blockquote|br)>/gi, '\n')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ');
+
+    const text = cleanExtractedText(decodeHtmlEntities(stripped));
+    return { title, text, numPages: 1 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function processDocumentById(documentId) {
   const doc = await localStore.findOne('documents', (d) => d.id === documentId);
   if (!doc) return null;
+
+  const sourceType = doc.sourceType || 'pdf';
 
   try {
     await localStore.updateOne(
@@ -157,10 +301,43 @@ export async function processDocumentById(documentId) {
       { status: 'Chunking', progress: 25, errorCode: null, errorMessage: null }
     );
 
-    const buffer = await localStore.readPdfBuffer(doc.storageKey);
-    const { text, numPages } = await extractTextFromPdfBuffer(buffer);
+    let text = '';
+    let numPages = 1;
+    let resolvedFileName = doc.fileName;
 
-    if (!text || text.length < 15) {
+    if (sourceType === 'pdf') {
+      const buffer = await localStore.readPdfBuffer(doc.storageKey);
+      const pdfRes = await extractTextFromPdfBuffer(buffer);
+      text = pdfRes.text;
+      numPages = pdfRes.numPages;
+    } else if (sourceType === 'csv') {
+      const buffer = await localStore.readPdfBuffer(doc.storageKey);
+      const csvRes = extractTextFromSpreadsheetBuffer(buffer.toString('utf8'), 'csv');
+      text = csvRes.text;
+      numPages = csvRes.numPages;
+    } else if (sourceType === 'excel') {
+      const buffer = await localStore.readPdfBuffer(doc.storageKey);
+      const xlsRes = extractTextFromSpreadsheetBuffer(buffer, 'excel');
+      text = xlsRes.text;
+      numPages = xlsRes.numPages;
+    } else if (sourceType === 'url') {
+      const urlRes = await extractTextFromWebsiteUrl(doc.sourceUrl);
+      text = urlRes.text;
+      numPages = urlRes.numPages;
+      if (!doc.customTitle && urlRes.title) {
+        resolvedFileName = urlRes.title.slice(0, 90);
+      }
+    } else if (sourceType === 'text') {
+      text = cleanExtractedText(doc.rawText || '');
+      numPages = 1;
+    }
+
+    if (!text || text.length < 10) {
+      const emptyCode = sourceType === 'pdf' ? 'EMPTY_OR_SCANNED_PDF' : 'EMPTY_CONTENT';
+      const emptyMsg =
+        sourceType === 'pdf'
+          ? 'No selectable text found in PDF. Scanned image-only PDFs require OCR before indexing.'
+          : 'No readable text could be extracted from this source.';
       return localStore.updateOne(
         'documents',
         (d) => d.id === documentId,
@@ -169,9 +346,8 @@ export async function processDocumentById(documentId) {
           progress: 0,
           chunks: 0,
           numPages,
-          errorCode: 'EMPTY_OR_SCANNED_PDF',
-          errorMessage:
-            'No selectable text found in PDF. Scanned image-only PDFs require OCR before indexing.',
+          errorCode: emptyCode,
+          errorMessage: emptyMsg,
           updatedAt: 'Just now',
           processedAt: new Date().toISOString(),
         }
@@ -181,7 +357,7 @@ export async function processDocumentById(documentId) {
     await localStore.updateOne(
       'documents',
       (d) => d.id === documentId,
-      { progress: 65, numPages }
+      { progress: 65, numPages, fileName: resolvedFileName }
     );
 
     const textChunks = chunkText(text);
@@ -194,7 +370,8 @@ export async function processDocumentById(documentId) {
         businessId: doc.businessId,
         agentId: doc.agentId,
         documentId: doc.id,
-        fileName: doc.fileName,
+        fileName: resolvedFileName,
+        sourceType,
         category: doc.category,
         chunkIndex: idx + 1,
         text: chunkContent,
@@ -210,6 +387,7 @@ export async function processDocumentById(documentId) {
       'documents',
       (d) => d.id === documentId,
       {
+        fileName: resolvedFileName,
         status: 'Indexed',
         progress: 100,
         chunks: chunkRecords.length,
@@ -230,7 +408,7 @@ export async function processDocumentById(documentId) {
         status: 'Failed',
         progress: 0,
         errorCode: 'PROCESSING_ERROR',
-        errorMessage: err.message || 'Failed to process PDF document.',
+        errorMessage: err.message || 'Failed to process Knowledge Base source.',
         updatedAt: 'Just now',
         processedAt: new Date().toISOString(),
       }

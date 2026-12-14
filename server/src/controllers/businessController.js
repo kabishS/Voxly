@@ -1,3 +1,4 @@
+import { AppError } from '../utils/errors.js';
 import { localStore } from '../storage/localStore.js';
 import {
   clearSessionCookie,
@@ -12,6 +13,18 @@ export async function getBusiness(req, res) {
 
 export async function updateBusiness(req, res) {
   const patch = validateBusinessPatch(req.body);
+  if (
+    patch.allowedDomains !== undefined &&
+    req.business.embedLimit !== null &&
+    req.business.embedLimit !== undefined &&
+    patch.allowedDomains.length > req.business.embedLimit
+  ) {
+    throw new AppError(
+      403,
+      `Your ${req.business.plan} plan allows up to ${req.business.embedLimit} website embed domain${req.business.embedLimit > 1 ? 's' : ''}.`,
+      'PLAN_LIMIT_REACHED'
+    );
+  }
   const now = new Date().toISOString();
 
   const updateFields = { ...patch, updatedAt: now };
@@ -41,6 +54,8 @@ export async function deleteBusiness(req, res) {
     localStore.deleteWhere('agents', (a) => a.businessId === businessId),
     localStore.deleteWhere('sessions', (s) => s.businessId === businessId),
     localStore.deleteWhere('usage', (u) => u.businessId === businessId),
+    localStore.deleteWhere('customPlans', (c) => c.businessId === businessId),
+    localStore.deleteWhere('payments', (p) => p.businessId === businessId),
     localStore.deleteWhere('users', (u) => u.businessId === businessId),
     localStore.deleteWhere('businesses', (b) => b.businessId === businessId),
     localStore.deleteBusinessUploads(businessId),

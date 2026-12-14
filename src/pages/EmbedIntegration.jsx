@@ -18,7 +18,8 @@ export default function EmbedIntegration() {
 
   const agent = agents.find((a) => a.id === selectedId) || agents[0];
 
-  const widgetScriptUrl = `${API_BASE_URL || 'https://cdn.voxly.ai'}/widget/v2/voice-orb.js`;
+  const widgetOrigin = API_BASE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://cdn.voxly.ai');
+  const widgetScriptUrl = `${widgetOrigin}/widget/v2/voice-orb.js`;
 
   const embedSnippet = `<script
   src="${widgetScriptUrl}"
@@ -144,6 +145,8 @@ ${embedSnippet}`,
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
             <select
+              id="embed-agent-select"
+              name="embedAgentId"
               aria-label="Select Voice Agent for embed script"
               className="field-select"
               style={{ width: 'auto', padding: '8px 12px' }}
@@ -212,23 +215,25 @@ ${embedSnippet}`,
       </section>
 
       {/* Allowed Domains */}
-      <section className="vox-card flex-between flex-wrap">
-        <div className="stack-xs">
-          <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-            Allowed embed domains
-          </h2>
-          <p className="text-body-md muted-text">
-            Restrict your voice widget to authorized hostnames:{' '}
-            {workspace.allowedDomains.length > 0
-              ? workspace.allowedDomains.join(', ')
-              : 'None configured'}
-          </p>
-        </div>
+      <section className="vox-card">
+        <div className="flex-between flex-wrap" style={{ width: '100%' }}>
+          <div className="stack-xs">
+            <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+              Allowed embed domains
+            </h2>
+            <p className="text-body-md muted-text">
+              Restrict your voice widget to authorized hostnames:{' '}
+              {workspace.allowedDomains.length > 0
+                ? workspace.allowedDomains.join(', ')
+                : 'None configured'}
+            </p>
+          </div>
 
-        <Button variant="secondary" onClick={() => setDomainsOpen(true)}>
-          <Globe size={16} aria-hidden="true" />
-          <span>Manage domains</span>
-        </Button>
+          <Button variant="secondary" onClick={() => setDomainsOpen(true)}>
+            <Globe size={16} aria-hidden="true" />
+            <span>Manage domains</span>
+          </Button>
+        </div>
       </section>
 
       {/* Manage Domains Modal */}
@@ -241,6 +246,8 @@ ${embedSnippet}`,
         <div className="stack-md">
           <form onSubmit={handleAddDomain} style={{ display: 'flex', gap: 8 }}>
             <input
+              id="new-allowed-domain"
+              name="newDomain"
               type="text"
               className="field-input"
               placeholder="e.g. support.yourdomain.com"

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { env } from '../config/env.js';
 import { localStore } from '../storage/localStore.js';
 import { AppError } from '../utils/errors.js';
 import { assertValidEmail } from '../validators/schemas.js';
@@ -8,7 +9,13 @@ export async function health(_req, res) {
   res.status(200).json({
     status: 'ok',
     service: 'voxly-backend',
+    environment: env.nodeEnv,
     storage: 'local-fs',
+    ai: {
+      groqConfigured: Boolean(env.groqApiKey),
+      llmModel: env.groqModel,
+      sttModel: env.groqSttModel,
+    },
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
   });

@@ -267,7 +267,7 @@ export async function findOrCreateOAuthUser({
   const derivedCompany =
     String(rawCompany || '').trim() || `${displayName.split(' ')[0]}'s Workspace`;
   const shortName = derivedCompany.replace(/\s+(Inc\.|LLC|Ltd\.?)$/i, '').trim() || derivedCompany;
-  const planMeta = PLANS.Starter;
+  const planMeta = PLANS.Free;
 
   const userId = `usr_${crypto.randomBytes(6).toString('hex')}`;
   const businessId = `biz_${crypto.randomBytes(6).toString('hex')}`;
@@ -297,7 +297,10 @@ export async function findOrCreateOAuthUser({
     timezone: 'UTC',
     usedVoiceMinutes: 0,
     maxVoiceMinutes: planMeta.maxVoiceMinutes,
+    usedAiTokens: 0,
+    maxAiTokens: planMeta.maxAiTokens,
     agentLimit: planMeta.agentLimit,
+    embedLimit: planMeta.embedLimit,
     maxDocuments: planMeta.maxDocuments,
     storeTranscripts: true,
     piiRedaction: true,
@@ -357,7 +360,7 @@ export function renderDevOAuthPage({ provider, returnOrigin, state, errorMessage
   <main class="card">
     <span class="pill">Local Dev ${title} SSO</span>
     <h1>Continue with ${title}</h1>
-    <p>Choose your ${title} account to sign in to Voxly. (To connect live ${title} OAuth, add <code>${provider.toUpperCase()}_CLIENT_ID</code> and <code>${provider.toUpperCase()}_CLIENT_SECRET</code> in <code>server/.env</code>.)</p>
+    <p>Choose your ${title} account to sign in to Voxly. (To connect live ${title} OAuth, add <code>${provider.toUpperCase()}_CLIENT_ID</code> and <code>${provider.toUpperCase()}_CLIENT_SECRET</code> in the root <code>.env</code>.)</p>
     ${errorMessage ? `<div class="err">${escapeHtml(errorMessage)}</div>` : ''}
     <form method="POST" action="/api/auth/oauth/${escapeHtml(provider)}/dev">
       <input type="hidden" name="state" value="${escapeHtml(state)}" />

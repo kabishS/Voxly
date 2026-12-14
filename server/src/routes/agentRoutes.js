@@ -3,10 +3,17 @@ import * as agentController from '../controllers/agentController.js';
 import * as documentController from '../controllers/documentController.js';
 import * as widgetController from '../controllers/widgetController.js';
 import { requireAuth } from '../middleware/auth.js';
-import { pdfUpload } from '../middleware/upload.js';
+import { knowledgeUpload } from '../middleware/upload.js';
 import { asyncHandler } from '../utils/errors.js';
 
 const router = Router();
+
+function maybeKnowledgeUpload(req, res, next) {
+  if (req.is('multipart/form-data')) {
+    return knowledgeUpload.single('file')(req, res, next);
+  }
+  return next();
+}
 
 router.use(requireAuth);
 
@@ -20,7 +27,7 @@ router.post('/:agentId/test', asyncHandler(agentController.testAgent));
 router.get('/:agentId/documents', asyncHandler(documentController.listDocumentsForAgent));
 router.post(
   '/:agentId/documents',
-  pdfUpload.single('file'),
+  maybeKnowledgeUpload,
   asyncHandler(documentController.uploadDocument)
 );
 

@@ -111,6 +111,8 @@ export default function VoiceStudio() {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <select
+                id="studio-agent-select"
+                name="studioAgentId"
                 aria-label="Select Voice Agent to edit"
                 className="field-select"
                 style={{ width: 'auto', padding: '7px 12px' }}

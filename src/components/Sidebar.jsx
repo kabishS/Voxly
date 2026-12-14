@@ -7,6 +7,7 @@ import {
   AudioLines,
   Code2,
   BarChart3,
+  CreditCard,
   Settings,
   X,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ function SidebarContent({ onNavigate }) {
     { to: '/voice-studio', label: 'Voice studio', icon: AudioLines },
     { to: '/embed', label: 'Embed & install', icon: Code2 },
     { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+    { to: '/billing', label: 'Plan & billing', icon: CreditCard },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
@@ -68,7 +70,12 @@ function SidebarContent({ onNavigate }) {
       </div>
 
       <div className="sidebar-footer">
-        <div className="workspace-usage-card">
+        <Link
+          to="/billing"
+          onClick={onNavigate}
+          className="workspace-usage-card"
+          style={{ display: 'block', textDecoration: 'none' }}
+        >
           <div className="workspace-usage-head">
             <span className="text-label-md" style={{ color: 'var(--color-on-surface)' }}>
               {workspace.shortName}
@@ -82,7 +89,7 @@ function SidebarContent({ onNavigate }) {
             {workspace.usedVoiceMinutes.toLocaleString()} /{' '}
             {workspace.maxVoiceMinutes.toLocaleString()} voice mins
           </p>
-        </div>
+        </Link>
       </div>
     </>
   );
