@@ -68,8 +68,8 @@ export default function EmbedIntegration() {
       .replace(/^https?:\/\//, '')
       .replace(/\/.*$/, '');
 
-    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(cleaned)) {
-      setDomainError('Enter a valid hostname such as support.yourdomain.com');
+    if (!/^(localhost|127\.0\.0\.1|[a-z0-9.-]+\.[a-z]{2,})(:\d{1,5})?$/.test(cleaned)) {
+      setDomainError('Enter a valid hostname such as support.yourdomain.com, mysite.netlify.app, or localhost');
       return;
     }
     if (workspace.allowedDomains.includes(cleaned)) {
@@ -95,9 +95,17 @@ export default function EmbedIntegration() {
   const guides = [
     {
       num: '01',
-      title: 'React & Next.js',
-      desc: 'Add the script inside your root layout using next/script with strategy="afterInteractive" so microphone permissions initialize cleanly.',
-      code: `import Script from 'next/script';
+      title: 'HTML, GitHub Pages, Netlify & Vercel',
+      desc: 'Works in any static site, custom domain, localhost, or online HTML editor (CodePen/JSFiddle). Paste right before </body>.',
+      code: `<!-- Paste before </body> in index.html (works on localhost, GitHub Pages, Netlify, Vercel) -->
+${embedSnippet}`,
+    },
+    {
+      num: '02',
+      title: 'React, Next.js, Vue & Angular',
+      desc: 'Load the framework-independent script in your root layout, App.vue, or index.html so Shadow DOM & mic permissions stay isolated.',
+      code: `// React / Next.js (app/layout.tsx or RootLayout)
+import Script from 'next/script';
 
 export default function RootLayout({ children }) {
   return (
@@ -108,25 +116,22 @@ export default function RootLayout({ children }) {
           src="${widgetScriptUrl}"
           data-agent-id="${agent?.id || 'agt_aria_9f3c2a1b'}"
           data-position="${agent?.screenPosition || 'bottom-right'}"
+          data-theme="${agent?.theme || 'cobalt'}"
           strategy="afterInteractive"
         />
       </body>
     </html>
   );
-}`,
-    },
-    {
-      num: '02',
-      title: 'Webflow & WordPress',
-      desc: 'Open Site Settings → Custom Code → Footer Code, paste the Voxly snippet, and publish your site to activate the floating orb.',
-      code: `<!-- Paste into Webflow Footer Code or WordPress footer.php before </body> -->
+}
+
+<!-- Vue (index.html) or Angular (src/index.html) before </body> -->
 ${embedSnippet}`,
     },
     {
       num: '03',
-      title: 'Shopify Storefront',
-      desc: 'Go to Online Store → Themes → Edit Code → theme.liquid and paste the snippet above </body> for instant order & return voice help.',
-      code: `<!-- Paste in layout/theme.liquid right above </body> -->
+      title: 'WordPress, Webflow & Shopify',
+      desc: 'Add to WordPress footer.php / Header & Footer plugin, Webflow Custom Footer Code, or Shopify theme.liquid above </body>.',
+      code: `<!-- Paste into WordPress footer.php, Webflow Footer Code, or Shopify theme.liquid before </body> -->
 ${embedSnippet}`,
     },
   ];

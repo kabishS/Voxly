@@ -274,6 +274,13 @@ export default function Settings() {
         </div>
       </section>
 
+      <div
+        className="text-body-sm muted-text"
+        style={{ textAlign: 'center', paddingTop: 4, paddingBottom: 8 }}
+      >
+        v.0.01
+      </div>
+
       {/* Rotate Key Confirmation */}
       <Modal
         open={rotateOpen}
