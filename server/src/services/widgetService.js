@@ -39,6 +39,20 @@ export function assertWidgetOriginAllowed(req, business) {
   if (!hostname) return;
   if (hostname === 'localhost' || hostname === '127.0.0.1') return;
 
+  const requestHost = (req.get('host') || '').split(':')[0].toLowerCase();
+  if (requestHost && hostname === requestHost) return;
+
+  const firstPartyHosts = [env.publicBaseUrl, env.frontendUrl, 'https://voxly-ub2m.onrender.com']
+    .map((u) => {
+      try {
+        return new URL(u).hostname.toLowerCase();
+      } catch {
+        return '';
+      }
+    })
+    .filter(Boolean);
+  if (firstPartyHosts.includes(hostname)) return;
+
   const allowed = business.allowedDomains || [];
   if (allowed.length === 0) return;
 

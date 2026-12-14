@@ -18,7 +18,9 @@ export default function EmbedIntegration() {
 
   const agent = agents.find((a) => a.id === selectedId) || agents[0];
 
-  const widgetOrigin = API_BASE_URL || (typeof window !== 'undefined' ? window.location.origin : 'https://cdn.voxly.ai');
+  const widgetOrigin =
+    API_BASE_URL ||
+    (typeof window !== 'undefined' ? window.location.origin : 'https://voxly-ub2m.onrender.com');
   const widgetScriptUrl = `${widgetOrigin}/widget/v2/voice-orb.js`;
 
   const embedSnippet = `<script

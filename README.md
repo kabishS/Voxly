@@ -59,10 +59,11 @@ This builds the React frontend (`dist/`) and starts the Express server serving b
 
 ### 4. Deploy on Render
 
+- **Live URL:** https://voxly-ub2m.onrender.com
 - **Build Command:** `npm install && npm run build`
 - **Start Command:** `npm start`
 - **Health Check Path:** `/api/health`
-- **Environment Variables:** `NODE_ENV=production`, `SESSION_SECRET`, `GROQ_API_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` (or deploy directly via [render.yaml](./render.yaml)).
+- **Environment Variables:** `NODE_ENV=production`, `PUBLIC_BASE_URL=https://voxly-ub2m.onrender.com`, `FRONTEND_URL=https://voxly-ub2m.onrender.com`, `SESSION_SECRET`, `GROQ_API_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` (or deploy directly via [render.yaml](./render.yaml)).
 
 ### 5. Development Mode (Hot Reload) & Tests
 

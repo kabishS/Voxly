@@ -9,7 +9,9 @@ const PROJECT_ROOT = path.resolve(SERVER_ROOT, '..');
 
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
+const PROD_RENDER_URL = 'https://voxly-ub2m.onrender.com';
 const RENDER_URL = (process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
+const IS_PROD = process.env.NODE_ENV === 'production';
 
 const DEFAULT_ORIGINS = [
   'http://localhost:4000',
@@ -18,8 +20,15 @@ const DEFAULT_ORIGINS = [
   'http://127.0.0.1:5173',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
+  PROD_RENDER_URL,
   ...(RENDER_URL ? [RENDER_URL] : []),
 ];
+
+const RESOLVED_PUBLIC_BASE_URL = (
+  process.env.PUBLIC_BASE_URL ||
+  RENDER_URL ||
+  (IS_PROD ? PROD_RENDER_URL : 'http://localhost:4000')
+).replace(/\/$/, '');
 
 function parseOrigins(raw) {
   if (!raw || !raw.trim()) return DEFAULT_ORIGINS;
@@ -31,7 +40,7 @@ function parseOrigins(raw) {
 
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
-  isProd: process.env.NODE_ENV === 'production',
+  isProd: IS_PROD,
   port: Number(process.env.PORT || 4000),
   host: process.env.HOST || '0.0.0.0',
   serverRoot: SERVER_ROOT,
@@ -58,15 +67,15 @@ export const env = {
     perKbFileInr: Number(process.env.CUSTOM_RATE_PER_KB_FILE_INR ?? 2),
     perWebsiteEmbedInr: Number(process.env.CUSTOM_RATE_PER_EMBED_INR ?? 99),
   },
-  publicBaseUrl: (process.env.PUBLIC_BASE_URL || RENDER_URL || 'http://localhost:4000').replace(/\/$/, ''),
-  frontendUrl: (process.env.FRONTEND_URL || RENDER_URL || 'http://localhost:4000').replace(/\/$/, ''),
+  publicBaseUrl: RESOLVED_PUBLIC_BASE_URL,
+  frontendUrl: (process.env.FRONTEND_URL || RESOLVED_PUBLIC_BASE_URL).replace(/\/$/, ''),
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
   googleRedirectUri:
-    process.env.GOOGLE_REDIRECT_URI || 'http://localhost:4000/api/auth/oauth/google/callback',
+    process.env.GOOGLE_REDIRECT_URI || `${RESOLVED_PUBLIC_BASE_URL}/api/auth/oauth/google/callback`,
   githubClientId: process.env.GITHUB_CLIENT_ID || '',
   githubClientSecret: process.env.GITHUB_CLIENT_SECRET || '',
   githubRedirectUri:
-    process.env.GITHUB_REDIRECT_URI || 'http://localhost:4000/api/auth/oauth/github/callback',
+    process.env.GITHUB_REDIRECT_URI || `${RESOLVED_PUBLIC_BASE_URL}/api/auth/oauth/github/callback`,
   maxPdfSizeBytes: Number(process.env.MAX_PDF_SIZE_MB || 25) * 1024 * 1024,
 };

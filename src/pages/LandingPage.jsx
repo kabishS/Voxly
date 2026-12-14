@@ -429,7 +429,7 @@ export default function LandingPage() {
               </div>
               <pre className="code-block">
                 <code>{`<script
-  src="https://cdn.voxly.ai/widget/v2/voice-orb.js"
+  src="https://voxly-ub2m.onrender.com/widget/v2/voice-orb.js"
   data-agent-id="agt_aria_9f3c2a1b"
   data-position="bottom-right"
   data-theme="cobalt"
