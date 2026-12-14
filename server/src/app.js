@@ -16,6 +16,7 @@ import documentRoutes from './routes/documentRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import billingRoutes from './routes/billingRoutes.js';
 import publicRoutes from './routes/publicRoutes.js';
+import superAdminRoutes from './routes/superAdminRoutes.js';
 import { asyncHandler } from './utils/errors.js';
 
 export function createApp() {
@@ -58,6 +59,7 @@ export function createApp() {
       origin === sameOriginHttps ||
       origin === env.publicBaseUrl ||
       origin === env.frontendUrl ||
+      origin === env.adminFrontendUrl ||
       env.corsOrigins.includes(origin) ||
       env.corsOrigins.includes('*')
     ) {
@@ -86,6 +88,15 @@ export function createApp() {
   app.use('/api/analytics', analyticsRoutes);
   app.use('/api/billing', billingRoutes);
   app.use('/api/public', publicRoutes);
+  app.use('/api/super-admin', superAdminRoutes);
+
+  const adminIndexPath = path.join(env.adminDistDir, 'index.html');
+  if (fs.existsSync(adminIndexPath)) {
+    app.use('/super-admin', express.static(env.adminDistDir));
+    app.get(['/super-admin', '/super-admin/*'], (_req, res) => {
+      return res.sendFile(adminIndexPath);
+    });
+  }
 
   const indexHtmlPath = path.join(env.distDir, 'index.html');
   if (fs.existsSync(indexHtmlPath)) {

@@ -11,6 +11,7 @@ dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
 const PROD_RENDER_URL = 'https://voxly-ub2m.onrender.com';
 const RENDER_URL = (process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
+const ADMIN_URL = (process.env.ADMIN_FRONTEND_URL || '').replace(/\/$/, '');
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 const DEFAULT_ORIGINS = [
@@ -18,10 +19,15 @@ const DEFAULT_ORIGINS = [
   'http://127.0.0.1:4000',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
   'http://localhost:4173',
   'http://127.0.0.1:4173',
+  'https://admin.voxly.com',
+  'http://admin.voxly.com',
   PROD_RENDER_URL,
   ...(RENDER_URL ? [RENDER_URL] : []),
+  ...(ADMIN_URL ? [ADMIN_URL] : []),
 ];
 
 const RESOLVED_PUBLIC_BASE_URL = (
@@ -46,6 +52,7 @@ export const env = {
   serverRoot: SERVER_ROOT,
   projectRoot: PROJECT_ROOT,
   distDir: path.join(PROJECT_ROOT, 'dist'),
+  adminDistDir: path.join(PROJECT_ROOT, 'admin', 'dist'),
   supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/$/, ''),
   supabaseKey:
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -75,6 +82,10 @@ export const env = {
   },
   publicBaseUrl: RESOLVED_PUBLIC_BASE_URL,
   frontendUrl: (process.env.FRONTEND_URL || RESOLVED_PUBLIC_BASE_URL).replace(/\/$/, ''),
+  adminFrontendUrl: ADMIN_URL || 'https://admin.voxly.com',
+  superAdminEmail: (process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase(),
+  superAdminPassword: process.env.SUPER_ADMIN_PASSWORD || '',
+  superAdminCookieName: process.env.SUPER_ADMIN_COOKIE_NAME || 'voxly_super_admin',
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
   googleRedirectUri:

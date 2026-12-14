@@ -1,7 +1,7 @@
 {
   "name": "voxly",
   "private": true,
-  "version": "0.0.5",
+  "version": "0.0.6",
   "type": "module",
   "description": "Voxly — Unified Full-Stack Voice-First AI Customer Support Platform",
   "scripts": {
@@ -9,6 +9,7 @@
     "dev:client": "vite",
     "dev:server": "node --watch server/src/server.js",
     "build": "vite build",
+    "build:admin": "npm install --prefix admin --include=dev && npm run build --prefix admin",
     "start": "node server/src/server.js",
     "start:full": "npm run build && node server/src/server.js",
     "server": "node server/src/server.js",

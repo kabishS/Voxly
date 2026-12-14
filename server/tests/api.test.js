@@ -642,4 +642,55 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
     assert.deepEqual(savedCustomData.customPlan.config, customCfg);
     assert.equal(savedCustomData.customPlan.totalInr, quote2.totalInr);
   }
+
+  // 15. Super Admin Auth, RBAC isolation, and Registered Businesses table
+  const unauthAdminRes = await fetch(`${baseUrl}/api/super-admin/businesses`);
+  assert.equal(unauthAdminRes.status, 401);
+
+  // Ordinary business user must be rejected with 403 Forbidden
+  const bizBlockedRes = await fetch(`${baseUrl}/api/super-admin/businesses`, {
+    headers: { Cookie: googleSessionCookie },
+  });
+  assert.equal(bizBlockedRes.status, 403);
+
+  // Wrong Super Admin credentials rejected
+  const badLogin = await fetch(`${baseUrl}/api/super-admin/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: env.superAdminEmail, password: 'wrong-password' }),
+  });
+  assert.equal(badLogin.status, 401);
+
+  // Valid Super Admin login succeeds
+  const saLogin = await fetch(`${baseUrl}/api/super-admin/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: env.superAdminEmail, password: env.superAdminPassword }),
+  });
+  assert.equal(saLogin.status, 200);
+  const saCookie = extractSessionCookie(saLogin, env.superAdminCookieName);
+  assert.ok(saCookie.includes(`${env.superAdminCookieName}=`));
+
+  const saBizRes = await fetch(`${baseUrl}/api/super-admin/businesses`, {
+    headers: { Cookie: saCookie },
+  });
+  assert.equal(saBizRes.status, 200);
+  const saBizData = await saBizRes.json();
+  assert.ok(Array.isArray(saBizData.businesses) && saBizData.businesses.length >= 1);
+  assert.equal(typeof saBizData.businesses[0].serialNumber, 'number');
+  assert.ok('businessName' in saBizData.businesses[0]);
+  assert.ok('email' in saBizData.businesses[0]);
+  assert.ok('activePlan' in saBizData.businesses[0]);
+  assert.ok('totalAiTokensUsed' in saBizData.businesses[0]);
+  assert.ok('aiAgentsCount' in saBizData.businesses[0]);
+
+  const targetBiz = saBizData.businesses[0];
+  const saSearchRes = await fetch(
+    `${baseUrl}/api/super-admin/businesses?search=${encodeURIComponent(targetBiz.email || targetBiz.businessName)}`,
+    { headers: { Cookie: saCookie } }
+  );
+  assert.equal(saSearchRes.status, 200);
+  const saSearchData = await saSearchRes.json();
+  assert.ok(saSearchData.businesses.length >= 1);
+  assert.equal(saSearchData.businesses[0].businessId, targetBiz.businessId);
 });

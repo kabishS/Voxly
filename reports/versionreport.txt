@@ -1,10 +1,8 @@
 Voxly Version Report
-Current Version: v0.05 | Previous Version: v0.04
+Current Version: v0.06 | Previous Version: v0.05
 Update Rule: Increase the version by 0.01 for every successful GitHub push (v0.01, v0.02, v0.03...).
-Changes in This Version: Migrated persistence completely from local filesystem to Supabase (PostgreSQL + Storage), renamed Voice Studio to AI Voice Studio with widget customization & live preview, added per-agent API keys, multi-language auto-detection + matching neural TTS, and clickable #dXXXX user conversation transcripts in Analytics.
+Changes in This Version: Added standalone Voxly Super Admin portal (`admin/`) with isolated Super Admin authentication, RBAC protection, live Registered Businesses table (Serial Number, Business Name, Email ID, Active Subscription Plan, Total AI Tokens Used, Number of AI Agents Created), search, and Render `/super-admin/` deployment support.
 New Additions / Fixes:
-- Replaced local JSON/disk storage with Supabase (`public.voxly_records` + `voxly-uploads` bucket via `supabase/schema.sql` and `server/src/storage/localStore.js`)
-- Renamed Voice Studio to AI Voice Studio (`src/pages/VoiceStudio.jsx`, `src/components/Sidebar.jsx`) with Edit / Customize controls (colors, logo, icon, mic color, welcome message, left/right side) and live preview
-- Added per-agent API keys (`vx_agt_...`) managed in Settings (`src/pages/Settings.jsx`) with masked placeholder in Embed & Install (`src/pages/EmbedIntegration.jsx`)
-- Added multi-language auto-detection, neural pitch slider, and language-matched TTS (`server/src/services/ragService.js`, `src/components/Modals.jsx`, `server/src/services/widgetService.js`)
-- Replaced Recent voice session outcomes with clickable `#dXXXX` user conversation transcripts in Analytics (`src/pages/Analytics.jsx`, `server/src/services/voiceService.js`)
+- Added Super Admin auth & RBAC backend (`/api/super-admin/*`, `server/src/services/superAdminService.js`, `server/src/middleware/superAdminAuth.js`) reading live Supabase data and blocking ordinary business accounts with 403
+- Built standalone Super Admin frontend in `admin/` with blue-and-white design, search, auto-refresh, and `/super-admin/` Render mount in `server/src/app.js`
+- Moved `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` strictly to environment variables (no hardcoded credentials in `server/src/config/env.js`)

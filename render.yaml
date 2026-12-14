@@ -3,7 +3,7 @@ services:
     name: voxly
     runtime: node
     plan: free
-    buildCommand: npm install --include=dev && npm run build
+    buildCommand: npm install --include=dev && npm run build && npm run build:admin
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
@@ -14,7 +14,13 @@ services:
       - key: FRONTEND_URL
         value: https://voxly-ub2m.onrender.com
       - key: CORS_ORIGINS
-        value: https://voxly-ub2m.onrender.com,http://localhost:4000,http://localhost:5173
+        value: https://voxly-ub2m.onrender.com,https://admin.voxly.com,http://localhost:4000,http://localhost:5173,http://localhost:5174
+      - key: ADMIN_FRONTEND_URL
+        value: https://admin.voxly.com
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: GROQ_API_KEY
