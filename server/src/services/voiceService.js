@@ -59,6 +59,16 @@ export async function transcribeAudioBuffer(buffer, mimeType = 'audio/webm') {
   }
 }
 
+async function generateConversationCode(businessId) {
+  const existing = await localStore.find('sessions', (s) => s.businessId === businessId);
+  const used = new Set(existing.map((s) => s.conversationCode).filter(Boolean));
+  for (let i = 0; i < 20; i++) {
+    const code = `#d${crypto.randomInt(1000, 9999)}`;
+    if (!used.has(code)) return code;
+  }
+  return `#d${String(Date.now()).slice(-4)}`;
+}
+
 export async function recordVoiceInteraction({
   business,
   agent,
@@ -66,9 +76,11 @@ export async function recordVoiceInteraction({
   ragResult,
   channel = 'dashboard_test',
   durationSeconds = 24,
+  sessionId: clientSessionId = '',
 }) {
   const now = new Date();
   const cleanTopic = business.piiRedaction ? redactPii(query) : query;
+  const cleanAnswer = business.piiRedaction ? redactPii(ragResult.answer) : ragResult.answer;
   const storedTopic = business.storeTranscripts
     ? cleanTopic.slice(0, 120)
     : `Voice inquiry (${ragResult.outcome})`;
@@ -77,33 +89,92 @@ export async function recordVoiceInteraction({
     ragResult.citations?.[0]?.fileName ||
     (ragResult.outcome === 'Resolved' ? 'Knowledge Base' : 'No matching PDF');
 
-  const mins = Math.floor(durationSeconds / 60);
-  const secs = durationSeconds % 60;
-  const durationLabel = `${mins}m ${String(secs).padStart(2, '0')}s`;
-
-  const sessionRecord = {
-    id: `ses_${crypto.randomBytes(6).toString('hex')}`,
-    businessId: business.businessId,
-    agentId: agent.id,
-    agentName: agent.name,
-    channel,
-    topic: storedTopic,
+  const detectedLanguage = ragResult.detectedLanguage || { code: 'en-US', name: 'English' };
+  const turnTs = now.toISOString();
+  const userTurn = {
+    role: 'user',
+    text: business.storeTranscripts ? cleanTopic : '[Transcript hidden by workspace privacy]',
+    language: detectedLanguage.name,
+    timestampIso: turnTs,
+  };
+  const assistantTurn = {
+    role: 'assistant',
+    text: business.storeTranscripts ? cleanAnswer : '[Transcript hidden by workspace privacy]',
+    language: detectedLanguage.name,
     sourcePdf,
-    durationSeconds,
-    duration: durationLabel,
-    latencyMs: ragResult.latencyMs,
-    latencyStages: ragResult.latency,
     confidence: ragResult.confidence,
-    outcome: ragResult.outcome,
-    timestampIso: now.toISOString(),
-    timestamp: now.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }),
+    latencyMs: ragResult.latencyMs,
+    timestampIso: turnTs,
   };
 
-  await localStore.insert('sessions', sessionRecord);
+  let sessionRecord = null;
+  const normalizedSid = String(clientSessionId || '').trim();
+  if (normalizedSid) {
+    const existingSession = await localStore.findOne(
+      'sessions',
+      (s) =>
+        s.businessId === business.businessId &&
+        s.agentId === agent.id &&
+        (s.id === normalizedSid || s.clientSessionId === normalizedSid)
+    );
+    if (existingSession) {
+      const nextDurationSec = (existingSession.durationSeconds || 0) + durationSeconds;
+      const mins = Math.floor(nextDurationSec / 60);
+      const secs = nextDurationSec % 60;
+      sessionRecord = await localStore.updateOne(
+        'sessions',
+        (s) => s.id === existingSession.id,
+        {
+          sourcePdf,
+          durationSeconds: nextDurationSec,
+          duration: `${mins}m ${String(secs).padStart(2, '0')}s`,
+          latencyMs: ragResult.latencyMs,
+          latencyStages: ragResult.latency,
+          confidence: ragResult.confidence,
+          outcome: ragResult.outcome,
+          detectedLanguage,
+          messages: [...(existingSession.messages || []), userTurn, assistantTurn],
+          updatedAt: turnTs,
+        }
+      );
+    }
+  }
+
+  if (!sessionRecord) {
+    const mins = Math.floor(durationSeconds / 60);
+    const secs = durationSeconds % 60;
+    const durationLabel = `${mins}m ${String(secs).padStart(2, '0')}s`;
+    const conversationCode = await generateConversationCode(business.businessId);
+
+    sessionRecord = {
+      id: normalizedSid || `ses_${crypto.randomBytes(6).toString('hex')}`,
+      clientSessionId: normalizedSid || undefined,
+      conversationCode,
+      businessId: business.businessId,
+      agentId: agent.id,
+      agentName: agent.name,
+      channel,
+      topic: storedTopic,
+      sourcePdf,
+      detectedLanguage,
+      messages: [userTurn, assistantTurn],
+      durationSeconds,
+      duration: durationLabel,
+      latencyMs: ragResult.latencyMs,
+      latencyStages: ragResult.latency,
+      confidence: ragResult.confidence,
+      outcome: ragResult.outcome,
+      timestampIso: turnTs,
+      updatedAt: turnTs,
+      timestamp: now.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }),
+    };
+
+    await localStore.insert('sessions', sessionRecord);
+  }
 
   const usageMinutesDelta = Math.max(0.25, Number((durationSeconds / 60).toFixed(2)));
   await localStore.insert('usage', {

@@ -10,7 +10,7 @@ export async function health(_req, res) {
     status: 'ok',
     service: 'voxly-backend',
     environment: env.nodeEnv,
-    storage: 'local-fs',
+    storage: localStore.storageMode,
     ai: {
       groqConfigured: Boolean(env.groqApiKey),
       llmModel: env.groqModel,

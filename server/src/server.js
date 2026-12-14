@@ -12,7 +12,7 @@ async function bootstrap() {
 
   const server = app.listen(env.port, env.host, () => {
     console.log(
-      `[voxly-backend] Listening on http://localhost:${env.port} (storage: ${localStore.baseDir}, groq: ${env.groqApiKey ? 'enabled' : 'local-fallback'})`
+      `[voxly-backend] Listening on http://localhost:${env.port} (storage: ${localStore.storageMode}, groq: ${env.groqApiKey ? 'enabled' : 'local-fallback'})`
     );
   });
 

@@ -34,7 +34,15 @@ export function extractRequestHostname(req) {
   }
 }
 
-export function assertWidgetOriginAllowed(req, business) {
+export function assertWidgetOriginAllowed(req, business, agent = null) {
+  const providedKey = req.headers['x-agent-key'];
+  if (providedKey !== undefined) {
+    const cleanedKey = String(providedKey || '').trim();
+    if (!agent?.agentApiKey || cleanedKey !== agent.agentApiKey) {
+      throw new AppError(401, 'Invalid or rotated Agent API key.', 'INVALID_AGENT_API_KEY');
+    }
+  }
+
   const hostname = extractRequestHostname(req);
   if (!hostname) return;
   if (hostname === 'localhost' || hostname === '127.0.0.1') return;
@@ -84,12 +92,20 @@ export function buildPublicWidgetConfig(agent, business) {
     language: agent.language,
     voiceId: voice.id,
     voiceLang: voice.lang,
-    voicePitch: voice.pitch,
+    voicePitch: Number(agent.voicePitch ?? voice.pitch ?? 1.0),
+    autoDetectLanguage: agent.autoDetectLanguage !== false,
     speakingSpeed: agent.speakingSpeed,
     turnTakingPauseMs: agent.turnTakingPauseMs,
     buttonLabel: agent.buttonLabel || 'Talk to Support',
     screenPosition: agent.screenPosition || 'bottom-right',
     theme: agent.theme || 'cobalt',
+    primaryColor: agent.primaryColor || '#0037B0',
+    backgroundColor: agent.backgroundColor || '#ffffff',
+    textColor: agent.textColor || '#1a1b23',
+    micButtonColor: agent.micButtonColor || agent.primaryColor || '#0037B0',
+    companyLogo: agent.companyLogo || '',
+    widgetIcon: agent.widgetIcon || 'orb',
+    welcomeMessage: agent.welcomeMessage || agent.greeting || 'Hi! How can I help you today?',
     bargeIn: Boolean(agent.bargeIn),
   };
 }
@@ -104,6 +120,7 @@ export function renderEmbedWidgetScript() {
   if (!script) return;
   const agentId = script.getAttribute('data-agent-id');
   if (!agentId) return;
+  const agentKey = (script.getAttribute('data-api-key') || '').trim();
   const posAttr = script.getAttribute('data-position');
   const themeAttr = script.getAttribute('data-theme');
   let derivedOrigin = '${apiOrigin}';
@@ -111,6 +128,7 @@ export function renderEmbedWidgetScript() {
     if (script.src) derivedOrigin = new URL(script.src, window.location.href).origin;
   } catch (_) {}
   const apiBase = (script.getAttribute('data-api-base') || derivedOrigin).replace(/\\/$/, '');
+  const baseHeaders = agentKey ? { 'x-agent-key': agentKey } : {};
 
   let config = null;
   let open = false;
@@ -140,7 +158,9 @@ export function renderEmbedWidgetScript() {
     const shadow = mountHost();
     if (!shadow) return;
     try {
-      const res = await fetch(apiBase + '/api/public/widget/' + encodeURIComponent(agentId));
+      const res = await fetch(apiBase + '/api/public/widget/' + encodeURIComponent(agentId), {
+        headers: baseHeaders,
+      });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         console.warn('[Voxly Widget] Failed to load widget config:', res.status, err.message || '');
@@ -158,7 +178,7 @@ export function renderEmbedWidgetScript() {
     }
   }
 
-  function speak(text, onDone) {
+  function speak(text, onDone, langOverride) {
     let completed = false;
     const finish = () => {
       if (completed) return;
@@ -172,9 +192,18 @@ export function renderEmbedWidgetScript() {
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
+      const targetLang = langOverride || config.voiceLang || 'en-US';
       u.rate = Number(config.speakingSpeed || 1);
       u.pitch = Number(config.voicePitch || 1);
-      u.lang = config.voiceLang || 'en-US';
+      u.lang = targetLang;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      if (voices.length > 0) {
+        const prefix = targetLang.split('-')[0].toLowerCase();
+        const match =
+          voices.find((v) => v.lang && v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+          voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+        if (match) u.voice = match;
+      }
       u.onend = finish;
       u.onerror = finish;
       window.speechSynthesis.speak(u);
@@ -230,8 +259,26 @@ export function renderEmbedWidgetScript() {
       },
     };
     const pal = palettes[theme] || palettes.cobalt;
-    const accent = pal.accent;
+    const accent = config.primaryColor || pal.accent;
+    const cardBg = config.backgroundColor || '#ffffff';
+    const cardText = config.textColor || '#1a1b23';
+    const micColor = config.micButtonColor || accent;
+    const welcomeText = config.welcomeMessage || config.greeting || 'Hi! How can I help you today?';
     const sideCss = position === 'bottom-left' ? 'left: 20px; align-items: flex-start;' : 'right: 20px; align-items: flex-end;';
+
+    const esc = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const iconSvgs = {
+      orb: '<span class="vx-btn-orb"><span class="vx-btn-orb-inner"></span></span>',
+      mic: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>',
+      headphones: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>',
+      sparkles: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
+      message: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>',
+    };
+    const launcherIconHtml = iconSvgs[config.widgetIcon] || iconSvgs.orb;
+    const logoHtml = config.companyLogo
+      ? '<img src="' + esc(config.companyLogo) + '" alt="" class="vx-head-logo" onerror="this.style.display=\'none\'" />'
+      : '';
 
     const raysMarkup = Array.from({ length: 36 }, (_, i) => {
       const angle = i * 10;
@@ -247,11 +294,13 @@ export function renderEmbedWidgetScript() {
     shadow.innerHTML = \`
       <style>
         .vx-wrap { position: fixed; bottom: 20px; \${sideCss} z-index: 2147483000; font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; }
-        .vx-btn { background: linear-gradient(135deg, \${pal.accent}, \${pal.accent2}); color: #fff; border: none; border-radius: 999px; padding: 12px 18px; font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 0 10px 28px rgba(0,55,176,0.34); display: inline-flex; align-items: center; gap: 10px; }
-        .vx-btn-orb { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(from 190deg, \${pal.c1}, \${pal.c2}, \${pal.c3}, \${pal.c1}); display: inline-grid; place-items: center; box-shadow: 0 0 10px \${pal.c2}; }
+        .vx-btn { background: linear-gradient(135deg, \${accent}, \${micColor}); color: #fff; border: none; border-radius: 999px; padding: 12px 18px; font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 0 10px 28px rgba(0,55,176,0.34); display: inline-flex; align-items: center; gap: 10px; }
+        .vx-btn-orb { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(from 190deg, \${pal.c1}, \${micColor}, \${accent}, \${pal.c1}); display: inline-grid; place-items: center; box-shadow: 0 0 10px \${micColor}; }
         .vx-btn-orb-inner { width: 14px; height: 14px; border-radius: 50%; background: #070b1a; }
-        .vx-card { width: 356px; max-width: calc(100vw - 32px); background: #fff; color: #1a1b23; border-radius: 18px; border: 1px solid #e2e8f0; box-shadow: 0 22px 48px rgba(15,23,42,0.22); overflow: hidden; margin-bottom: 12px; display: none; flex-direction: column; }
+        .vx-card { width: 356px; max-width: calc(100vw - 32px); background: \${cardBg}; color: \${cardText}; border-radius: 18px; border: 1px solid #e2e8f0; box-shadow: 0 22px 48px rgba(15,23,42,0.22); overflow: hidden; margin-bottom: 12px; display: none; flex-direction: column; }
         .vx-head { padding: 12px 14px; background: \${accent}; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .vx-head-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .vx-head-logo { width: 30px; height: 30px; border-radius: 8px; object-fit: cover; background: rgba(255,255,255,0.2); flex-shrink: 0; }
         .vx-head-actions { display: flex; align-items: center; gap: 6px; }
         .vx-mode-tabs { display: inline-flex; background: rgba(255,255,255,0.16); padding: 2px; border-radius: 8px; }
         .vx-mode-btn { background: transparent; border: none; color: rgba(255,255,255,0.82); font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px; cursor: pointer; }
@@ -259,9 +308,9 @@ export function renderEmbedWidgetScript() {
         .vx-icon-btn { background: rgba(255,255,255,0.16); border: none; color: #fff; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; font-size: 13px; display: inline-grid; place-items: center; }
         .vx-orb-stage { background: \${pal.stageBg}; padding: 24px 16px 18px; display: flex; flex-direction: column; align-items: center; gap: 14px; color: \${pal.text}; min-height: 270px; justify-content: center; }
         .vx-orb-btn { position: relative; width: 128px; height: 128px; border-radius: 50%; border: none; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; }
-        .vx-orb-halo { position: absolute; inset: -10px; border-radius: 50%; background: conic-gradient(from 210deg, \${pal.c1}, \${pal.c2}, \${pal.c3}, \${pal.c4}, \${pal.c1}); filter: blur(14px); opacity: 0.6; animation: vxSpin 8s linear infinite; }
-        .vx-orb-ring { position: absolute; inset: 0; border-radius: 50%; padding: 3px; background: conic-gradient(from 195deg, \${pal.c1}, \${pal.c2}, \${pal.c3}, \${pal.c4}, \${pal.c1}); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: vxSpin 10s linear infinite; }
-        .vx-orb-core { position: relative; width: 118px; height: 118px; border-radius: 50%; background: \${pal.coreBg}; display: grid; place-items: center; color: #f8fafc; box-shadow: inset 0 10px 20px rgba(183,196,255,0.22); }
+        .vx-orb-halo { position: absolute; inset: -10px; border-radius: 50%; background: conic-gradient(from 210deg, \${pal.c1}, \${micColor}, \${accent}, \${pal.c4}, \${pal.c1}); filter: blur(14px); opacity: 0.6; animation: vxSpin 8s linear infinite; }
+        .vx-orb-ring { position: absolute; inset: 0; border-radius: 50%; padding: 3px; background: conic-gradient(from 195deg, \${pal.c1}, \${micColor}, \${accent}, \${pal.c4}, \${pal.c1}); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: vxSpin 10s linear infinite; }
+        .vx-orb-core { position: relative; width: 118px; height: 118px; border-radius: 50%; background: radial-gradient(circle at 38% 30%, \${micColor} 0%, #0b122c 68%, #050816 100%); display: grid; place-items: center; color: #f8fafc; box-shadow: inset 0 10px 20px rgba(183,196,255,0.22); }
         .vx-rays { position: absolute; inset: -18px; pointer-events: none; }
         .vx-ray { position: absolute; top: 50%; left: 50%; width: 0; height: 0; transform-origin: 0 0; }
         .vx-dot { position: absolute; left: -1.5px; width: 3px; height: 3px; border-radius: 50%; box-shadow: 0 0 6px \${pal.c2}; }
@@ -269,12 +318,12 @@ export function renderEmbedWidgetScript() {
         .vx-orb-btn.is-active .vx-dot { animation: vxWave 0.8s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
         .vx-pill { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: \${pal.pillBg}; border: 1px solid \${pal.pillBorder}; color: \${pal.text}; }
         .vx-cap { font-size: 13px; line-height: 1.45; text-align: center; color: \${pal.text}; margin: 0; max-width: 92%; }
-        .vx-body { padding: 14px; height: 230px; overflow-y: auto; display: none; flex-direction: column; gap: 8px; font-size: 13px; background: #faf8ff; }
+        .vx-body { padding: 14px; height: 230px; overflow-y: auto; display: none; flex-direction: column; gap: 8px; font-size: 13px; background: \${cardBg}; color: \${cardText}; }
         .vx-msg { padding: 9px 12px; border-radius: 10px; line-height: 1.4; max-width: 86%; }
-        .vx-agent { background: #fff; border: 1px solid #e2e8f0; align-self: flex-start; }
+        .vx-agent { background: rgba(148,163,184,0.12); color: \${cardText}; border: 1px solid rgba(148,163,184,0.25); align-self: flex-start; }
         .vx-user { background: \${accent}; color: #fff; align-self: flex-end; }
-        .vx-form { display: none; gap: 6px; padding: 10px; border-top: 1px solid #e2e8f0; background: #fff; }
-        .vx-input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; }
+        .vx-form { display: none; gap: 6px; padding: 10px; border-top: 1px solid #e2e8f0; background: \${cardBg}; }
+        .vx-input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: \${cardBg}; color: \${cardText}; }
         .vx-send { background: \${accent}; color: #fff; border: none; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
         @keyframes vxSpin { to { transform: rotate(360deg); } }
         @keyframes vxPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
@@ -283,9 +332,12 @@ export function renderEmbedWidgetScript() {
       <div class="vx-wrap">
         <div class="vx-card" id="vx-card">
           <div class="vx-head">
-            <div style="min-width:0">
-              <strong style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">\${config.name}</strong>
-              <div style="font-size:11px;opacity:.85">\${config.businessName}</div>
+            <div class="vx-head-brand">
+              \${logoHtml}
+              <div style="min-width:0">
+                <strong style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">\${esc(config.name)}</strong>
+                <div style="font-size:11px;opacity:.85">\${esc(config.businessName)}</div>
+              </div>
             </div>
             <div class="vx-head-actions">
               <div class="vx-mode-tabs">
@@ -305,11 +357,11 @@ export function renderEmbedWidgetScript() {
               <span class="vx-orb-core" id="vx-orb-icon">🎤</span>
             </button>
             <span class="vx-pill" id="vx-orb-status">Tap the orb to start voice</span>
-            <p class="vx-cap" id="vx-orb-cap">\${config.greeting}</p>
+            <p class="vx-cap" id="vx-orb-cap">\${esc(welcomeText)}</p>
           </div>
 
           <div class="vx-body" id="vx-log">
-            <div class="vx-msg vx-agent">\${config.greeting}</div>
+            <div class="vx-msg vx-agent">\${esc(welcomeText)}</div>
           </div>
           <form class="vx-form" id="vx-form">
             <input class="vx-input" id="vx-input" placeholder="Type in chat (text reply only)..." />
@@ -317,8 +369,8 @@ export function renderEmbedWidgetScript() {
           </form>
         </div>
         <button class="vx-btn" id="vx-toggle">
-          <span class="vx-btn-orb"><span class="vx-btn-orb-inner"></span></span>
-          <span>\${config.buttonLabel}</span>
+          \${launcherIconHtml}
+          <span>\${esc(config.buttonLabel)}</span>
         </button>
       </div>
     \`;
@@ -395,7 +447,7 @@ export function renderEmbedWidgetScript() {
       try {
         const ansRes = await fetch(apiBase + '/api/public/voice/' + encodeURIComponent(agentId) + '/answer', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: Object.assign({ 'Content-Type': 'application/json' }, baseHeaders),
           body: JSON.stringify({ question: q, sessionId, history: history.slice(-6) })
         });
         const ans = await ansRes.json();
@@ -420,7 +472,7 @@ export function renderEmbedWidgetScript() {
             } else {
               setOrbState('idle');
             }
-          });
+          }, ans.voiceLang);
         } else {
           setOrbState('idle', replyText);
         }
@@ -516,7 +568,10 @@ export function renderEmbedWidgetScript() {
       if (!open) stopVoiceSession();
       if (open && !sessionId) {
         try {
-          const sRes = await fetch(apiBase + '/api/public/widget/' + encodeURIComponent(agentId) + '/session', { method: 'POST' });
+          const sRes = await fetch(apiBase + '/api/public/widget/' + encodeURIComponent(agentId) + '/session', {
+            method: 'POST',
+            headers: baseHeaders,
+          });
           const sData = await sRes.json();
           sessionId = sData.sessionId || null;
         } catch (_) {}

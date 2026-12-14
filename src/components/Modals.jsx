@@ -77,6 +77,7 @@ export function TestVoiceAgentModal() {
   const inFlightRef = useRef(false);
   const voiceSessionRef = useRef(false);
   const restartTimerRef = useRef(null);
+  const testSessionIdRef = useRef('');
   const transcriptRef = useRef(transcript);
   const activeAgentRef = useRef(null);
 
@@ -115,6 +116,7 @@ export function TestVoiceAgentModal() {
     if (testModalAgentId) {
       if (openedModalRef.current !== testModalAgentId) {
         openedModalRef.current = testModalAgentId;
+        testSessionIdRef.current = '';
         stopVoiceSession();
         setActiveAgentId(testModalAgentId);
         const target = agents.find((a) => a.id === testModalAgentId) || agents[0];
@@ -140,7 +142,7 @@ export function TestVoiceAgentModal() {
     }
   }, [testModalAgentId, agents]);
 
-  const speakResponse = (text, onDone) => {
+  const speakResponse = (text, onDone, langOverride = '') => {
     let completed = false;
     const finish = () => {
       if (completed) return;
@@ -157,9 +159,18 @@ export function TestVoiceAgentModal() {
       const utterance = new SpeechSynthesisUtterance(text);
       const currentAgent = activeAgentRef.current;
       const voiceMetaInfo = NEURAL_VOICES.find((v) => v.id === currentAgent?.voiceId);
+      const targetLang = langOverride || voiceMetaInfo?.lang || 'en-US';
       utterance.rate = Number(currentAgent?.speakingSpeed || 1.0);
-      utterance.pitch = voiceMetaInfo?.pitch || 1.0;
-      utterance.lang = voiceMetaInfo?.lang || 'en-US';
+      utterance.pitch = Number(currentAgent?.voicePitch ?? voiceMetaInfo?.pitch ?? 1.0);
+      utterance.lang = targetLang;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      if (voices.length > 0) {
+        const prefix = targetLang.split('-')[0].toLowerCase();
+        const match =
+          voices.find((v) => v.lang && v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+          voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+        if (match) utterance.voice = match;
+      }
       utterance.onend = finish;
       utterance.onerror = finish;
       window.speechSynthesis.speak(utterance);
@@ -204,13 +215,20 @@ export function TestVoiceAgentModal() {
     setStage('retrieving');
 
     try {
-      const res = await testAgentQuery(targetAgent.id, query, historyPayload);
+      const res = await testAgentQuery(
+        targetAgent.id,
+        query,
+        historyPayload,
+        testSessionIdRef.current
+      );
+      if (res?.sessionId) testSessionIdRef.current = res.sessionId;
       const answer =
         res?.answer ||
         res?.reply ||
         "I couldn't find verified details for that in the assigned Knowledge Base PDFs.";
       const sourceLabel = res?.source || 'Knowledge Base RAG';
-      const metaLabel = res?.latencyMs ? `${sourceLabel} • ${res.latencyMs}ms` : sourceLabel;
+      const langTag = res?.detectedLanguage?.name ? ` • ${res.detectedLanguage.name}` : '';
+      const metaLabel = res?.latencyMs ? `${sourceLabel}${langTag} • ${res.latencyMs}ms` : `${sourceLabel}${langTag}`;
       setTranscript((prev) => [
         ...prev,
         {
@@ -232,13 +250,17 @@ export function TestVoiceAgentModal() {
           return;
         }
         setStage('speaking');
-        speakResponse(answer, () => {
-          if (voiceSessionRef.current) {
-            scheduleNextListeningTurn(250);
-          } else {
-            setStage('idle');
-          }
-        });
+        speakResponse(
+          answer,
+          () => {
+            if (voiceSessionRef.current) {
+              scheduleNextListeningTurn(250);
+            } else {
+              setStage('idle');
+            }
+          },
+          res?.voiceLang || ''
+        );
       } else {
         setStage('idle');
       }

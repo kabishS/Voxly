@@ -21,7 +21,7 @@ function SidebarContent({ onNavigate }) {
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/knowledge-base', label: 'Knowledge base', icon: FileText, badge: documents.length },
     { to: '/voice-agents', label: 'AI voice agents', icon: Headphones },
-    { to: '/voice-studio', label: 'Voice studio', icon: AudioLines },
+    { to: '/voice-studio', label: 'AI Voice Studio', icon: AudioLines },
     { to: '/embed', label: 'Embed & install', icon: Code2 },
     { to: '/analytics', label: 'Analytics', icon: BarChart3 },
     { to: '/billing', label: 'Plan & billing', icon: CreditCard },

@@ -9,12 +9,13 @@ import { Modal } from '../components/Modals';
 export default function Settings() {
   const navigate = useNavigate();
   const {
+    agents,
     workspace,
     theme,
     toggleTheme,
     updateWorkspace,
     deleteWorkspace,
-    rotateApiKey,
+    rotateAgentKey,
     showToast,
   } = useVoxly();
 
@@ -31,15 +32,11 @@ export default function Settings() {
     setWebhookUrl(workspace.webhookUrl || '');
   }, [workspace.name, workspace.fallbackEmail, workspace.timezone, workspace.webhookUrl]);
 
-  const [revealKey, setRevealKey] = useState(false);
-  const [copiedKey, setCopiedKey] = useState(false);
-  const [rotateOpen, setRotateOpen] = useState(false);
+  const [revealedAgents, setRevealedAgents] = useState({});
+  const [copiedAgentId, setCopiedAgentId] = useState('');
+  const [rotateTarget, setRotateTarget] = useState(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
-
-  const maskedKey = workspace.apiKey
-    ? `${workspace.apiKey.slice(0, 12)}••••••••••••${workspace.apiKey.slice(-4)}`
-    : 'Not generated yet';
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
@@ -71,11 +68,12 @@ export default function Settings() {
     updateWorkspace({ webhookUrl: webhookUrl.trim() }, 'Webhook endpoint saved');
   };
 
-  const handleCopyKey = () => {
-    navigator.clipboard?.writeText(workspace.apiKey).catch(() => {});
-    setCopiedKey(true);
-    showToast('Live secret key copied to clipboard');
-    setTimeout(() => setCopiedKey(false), 1600);
+  const handleCopyAgentKey = (agent) => {
+    if (!agent?.agentApiKey) return;
+    navigator.clipboard?.writeText(agent.agentApiKey).catch(() => {});
+    setCopiedAgentId(agent.id);
+    showToast(`Copied API key for ${agent.name}`);
+    setTimeout(() => setCopiedAgentId(''), 1600);
   };
 
   const handleConfirmDelete = async (e) => {
@@ -206,37 +204,65 @@ export default function Settings() {
 
       {/* API & Webhooks */}
       <section className="vox-card stack-md">
-        <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-          API &amp; webhook endpoint
-        </h2>
+        <div className="stack-xs">
+          <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+            Agent API keys &amp; webhook endpoint
+          </h2>
+          <p className="text-body-sm muted-text">
+            Each Voice Agent has its own unique API key embedded in Embed &amp; install.
+          </p>
+        </div>
 
-        <div className="vox-subpanel flex-between flex-wrap">
-          <div className="stack-xs" style={{ minWidth: 0 }}>
-            <span className="text-label-md muted-text">Live secret key</span>
-            <span className="text-mono-sm" style={{ color: 'var(--color-on-surface)', wordBreak: 'break-all' }}>
-              {revealKey ? workspace.apiKey : maskedKey}
+        {agents.length === 0 ? (
+          <div className="vox-subpanel">
+            <span className="text-body-sm muted-text">
+              Create a Voice Agent to generate its unique embed API key.
             </span>
           </div>
+        ) : (
+          <div className="stack-sm">
+            {agents.map((agent) => {
+              const isRevealed = Boolean(revealedAgents[agent.id]);
+              const keyVal = agent.agentApiKey || '';
+              const masked = keyVal
+                ? `${keyVal.slice(0, 10)}••••••••••••${keyVal.slice(-4)}`
+                : 'Not generated yet';
+              return (
+                <div key={agent.id} className="vox-subpanel flex-between flex-wrap" style={{ gap: 10 }}>
+                  <div className="stack-xs" style={{ minWidth: 0 }}>
+                    <span className="text-label-md" style={{ color: 'var(--color-on-surface)' }}>
+                      {agent.name}
+                    </span>
+                    <span className="text-mono-sm muted-text" style={{ wordBreak: 'break-all' }}>
+                      {isRevealed ? keyVal : masked}
+                    </span>
+                  </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              type="button"
-              className="btn-icon btn-icon--bordered"
-              aria-label={revealKey ? 'Hide secret key' : 'Reveal secret key'}
-              onClick={() => setRevealKey((p) => !p)}
-            >
-              {revealKey ? <EyeOff size={15} /> : <Eye size={15} />}
-            </button>
-            <Button variant="secondary" size="sm" onClick={handleCopyKey}>
-              {copiedKey ? <Check size={14} /> : <Copy size={14} />}
-              <span>{copiedKey ? 'Copied' : 'Copy'}</span>
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => setRotateOpen(true)}>
-              <KeyRound size={14} aria-hidden="true" />
-              <span>Rotate key</span>
-            </Button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn-icon btn-icon--bordered"
+                      aria-label={isRevealed ? `Hide API key for ${agent.name}` : `Reveal API key for ${agent.name}`}
+                      onClick={() =>
+                        setRevealedAgents((prev) => ({ ...prev, [agent.id]: !prev[agent.id] }))
+                      }
+                    >
+                      {isRevealed ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                    <Button variant="secondary" size="sm" onClick={() => handleCopyAgentKey(agent)}>
+                      {copiedAgentId === agent.id ? <Check size={14} /> : <Copy size={14} />}
+                      <span>{copiedAgentId === agent.id ? 'Copied' : 'Copy'}</span>
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => setRotateTarget(agent)}>
+                      <KeyRound size={14} aria-hidden="true" />
+                      <span>Rotate key</span>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
+        )}
 
         <form onSubmit={handleSaveWebhook} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>
           <div className="field-group" style={{ flex: '1 1 220px' }}>
@@ -278,26 +304,27 @@ export default function Settings() {
         className="text-body-sm muted-text"
         style={{ textAlign: 'center', paddingTop: 4, paddingBottom: 8 }}
       >
-        v.0.04
+        v.0.05
       </div>
 
       {/* Rotate Key Confirmation */}
       <Modal
-        open={rotateOpen}
-        onClose={() => setRotateOpen(false)}
-        title="Rotate live secret key"
-        subtitle="Existing backend integrations using the previous key will be invalidated immediately."
+        open={Boolean(rotateTarget)}
+        onClose={() => setRotateTarget(null)}
+        title={`Rotate API key for ${rotateTarget?.name || 'agent'}`}
+        subtitle="Existing embed snippets using the previous agent API key will stop working until updated."
       >
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button variant="secondary" onClick={() => setRotateOpen(false)}>
+          <Button variant="secondary" onClick={() => setRotateTarget(null)}>
             Cancel
           </Button>
           <Button
             variant="primary"
-            onClick={() => {
-              rotateApiKey();
-              setRevealKey(true);
-              setRotateOpen(false);
+            onClick={async () => {
+              if (!rotateTarget) return;
+              await rotateAgentKey(rotateTarget.id);
+              setRevealedAgents((prev) => ({ ...prev, [rotateTarget.id]: true }));
+              setRotateTarget(null);
             }}
           >
             Generate new key

@@ -522,6 +522,26 @@ export function VoxlyProvider({ children }) {
     [showToast]
   );
 
+  const rotateAgentKey = useCallback(
+    async (agentId) => {
+      if (!agentId) return '';
+      try {
+        const res = await voxlyApi.agents.rotateKey(agentId);
+        const updatedAgent = res?.agent;
+        if (updatedAgent) {
+          setAgents((prev) => prev.map((a) => (a.id === agentId ? updatedAgent : a)));
+          showToast(`Rotated API key for ${updatedAgent.name}`);
+          return updatedAgent.agentApiKey || '';
+        }
+        return '';
+      } catch (err) {
+        showToast(err.message || 'Failed to rotate agent API key', 'error');
+        return '';
+      }
+    },
+    [showToast]
+  );
+
   const rotateApiKey = useCallback(async () => {
     if (isApiConfigured()) {
       try {
@@ -655,11 +675,15 @@ export function VoxlyProvider({ children }) {
   }, [resetSessionState]);
 
   const testAgentQuery = useCallback(
-    async (agentId, message, history = []) => {
+    async (agentId, message, history = [], sessionId = '') => {
       if (!isApiConfigured()) {
         throw new Error('Backend API is not configured. Set VITE_API_BASE_URL to test live RAG responses.');
       }
-      const res = await voxlyApi.agents.test(agentId, { message, history });
+      const res = await voxlyApi.agents.test(agentId, {
+        message,
+        history,
+        ...(sessionId ? { sessionId } : {}),
+      });
       // Refresh usage, agent call counts, and analytics in the background
       Promise.allSettled([
         voxlyApi.business.get().then((b) => {
@@ -729,6 +753,7 @@ export function VoxlyProvider({ children }) {
     deleteDocument,
     updateWorkspace,
     deleteWorkspace,
+    rotateAgentKey,
     rotateApiKey,
     upgradePlan,
     authenticateUser,

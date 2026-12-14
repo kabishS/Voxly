@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import * as XLSX from 'xlsx';
 import { env } from '../src/config/env.js';
 import { localStore } from '../src/storage/localStore.js';
@@ -54,11 +51,9 @@ function extractSessionCookie(res, cookieName = 'voxly_session') {
 
 let server;
 let baseUrl;
-let tempStorageDir;
 
 test.before(async () => {
-  tempStorageDir = await fs.mkdtemp(path.join(os.tmpdir(), 'voxly-test-'));
-  localStore.setBaseDir(tempStorageDir);
+  localStore.enableMemoryMode();
   await localStore.init();
 
   const app = createApp();
@@ -75,17 +70,14 @@ test.after(async () => {
   if (server) {
     await new Promise((resolve) => server.close(resolve));
   }
-  if (tempStorageDir) {
-    await fs.rm(tempStorageDir, { recursive: true, force: true });
-  }
 });
 
-test('health endpoint reports local-fs storage', async () => {
+test('health endpoint reports storage mode', async () => {
   const res = await fetch(`${baseUrl}/api/health`);
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.status, 'ok');
-  assert.equal(body.storage, 'local-fs');
+  assert.equal(body.storage, 'memory-test');
 });
 
 test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget, analytics, and deletion', async () => {
@@ -194,10 +186,9 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   assert.equal(docA.status, 'Indexed', `Expected Indexed, got ${docA.status}: ${docA.errorMessage}`);
   assert.ok(docA.chunks >= 1);
 
-  // Verify PDF file exists in local storage on disk
-  const diskPdfPath = path.join(tempStorageDir, 'uploads', dataA.business.businessId, `${docA.id}.pdf`);
-  const stat = await fs.stat(diskPdfPath);
-  assert.ok(stat.size > 100);
+  // Verify PDF buffer is stored in the store
+  const storedBuf = await localStore.readPdfBuffer(docA.storageKey);
+  assert.ok(storedBuf.length > 100);
 
   // 6. Test grounded RAG response
   const testRes = await fetch(`${baseUrl}/api/agents/${agentA.id}/test`, {
@@ -461,13 +452,13 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   });
   assert.equal(contactRes.status, 201);
 
-  // 10. Delete document removes PDF file from local disk
+  // 10. Delete document removes PDF file from store
   const delDoc = await fetch(`${baseUrl}/api/documents/${docA.id}`, {
     method: 'DELETE',
     headers: { Cookie: cookieA },
   });
   assert.equal(delDoc.status, 200);
-  await assert.rejects(() => fs.stat(diskPdfPath), { code: 'ENOENT' });
+  await assert.rejects(() => localStore.readPdfBuffer(docA.storageKey));
 
   // 11. Delete Business A cleans up workspace
   const delBiz = await fetch(`${baseUrl}/api/business`, {

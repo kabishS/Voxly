@@ -1,7 +1,10 @@
 Voxly Version Report
-Current Version: v0.04 | Previous Version: v0.03
+Current Version: v0.05 | Previous Version: v0.04
 Update Rule: Increase the version by 0.01 for every successful GitHub push (v0.01, v0.02, v0.03...).
-Changes in This Version: Added `v.0.01` label below the Delete workspace section in Settings, expanded Embed & Install documentation for static hosts and frameworks (HTML, GitHub Pages, Netlify, Vercel, React, Next.js, Vue, Angular, WordPress, Webflow, Shopify), and allowed localhost/port hostnames in domain authorization.
+Changes in This Version: Migrated persistence completely from local filesystem to Supabase (PostgreSQL + Storage), renamed Voice Studio to AI Voice Studio with widget customization & live preview, added per-agent API keys, multi-language auto-detection + matching neural TTS, and clickable #dXXXX user conversation transcripts in Analytics.
 New Additions / Fixes:
-- Added `v.0.01` footer label below the Delete workspace card in `src/pages/Settings.jsx`
-- Updated `src/pages/EmbedIntegration.jsx` installation guides and allowed-domain validator (`localhost`, `127.0.0.1`, optional port, static/framework hosts)
+- Replaced local JSON/disk storage with Supabase (`public.voxly_records` + `voxly-uploads` bucket via `supabase/schema.sql` and `server/src/storage/localStore.js`)
+- Renamed Voice Studio to AI Voice Studio (`src/pages/VoiceStudio.jsx`, `src/components/Sidebar.jsx`) with Edit / Customize controls (colors, logo, icon, mic color, welcome message, left/right side) and live preview
+- Added per-agent API keys (`vx_agt_...`) managed in Settings (`src/pages/Settings.jsx`) with masked placeholder in Embed & Install (`src/pages/EmbedIntegration.jsx`)
+- Added multi-language auto-detection, neural pitch slider, and language-matched TTS (`server/src/services/ragService.js`, `src/components/Modals.jsx`, `server/src/services/widgetService.js`)
+- Replaced Recent voice session outcomes with clickable `#dXXXX` user conversation transcripts in Analytics (`src/pages/Analytics.jsx`, `server/src/services/voiceService.js`)

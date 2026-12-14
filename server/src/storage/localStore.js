@@ -1,5 +1,3 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
 
@@ -18,85 +16,148 @@ const COLLECTIONS = [
   'passwordResets',
 ];
 
-class LocalStore {
-  constructor(baseDir = env.storageDir) {
-    this.setBaseDir(baseDir);
+class SupabaseStore {
+  constructor() {
+    this.memoryMode = false;
+    this.memoryFiles = new Map();
     this.cache = new Map();
     this.writeQueues = new Map();
     this.initialized = false;
   }
 
-  setBaseDir(baseDir) {
-    this.baseDir = path.resolve(baseDir);
-    this.dbDir = path.join(this.baseDir, 'db');
-    this.uploadsDir = path.join(this.baseDir, 'uploads');
+  get storageMode() {
+    return this.memoryMode ? 'memory-test' : 'supabase';
+  }
+
+  enableMemoryMode() {
+    this.memoryMode = true;
+    this.memoryFiles = new Map();
     this.cache = new Map();
     this.writeQueues = new Map();
     this.initialized = false;
+  }
+
+  _recordId(record) {
+    const explicit =
+      record?.id ||
+      record?.userId ||
+      record?.businessId ||
+      record?.usageId ||
+      record?.resetId ||
+      record?.paymentId ||
+      record?.planId ||
+      record?.orderId ||
+      record?.token;
+    if (explicit) return String(explicit);
+    return crypto.createHash('sha256').update(JSON.stringify(record)).digest('hex').slice(0, 24);
+  }
+
+  _assertConfigured() {
+    if (!env.supabaseUrl || !env.supabaseKey) {
+      throw new Error(
+        'Supabase is not configured. Set SUPABASE_URL and SUPABASE_KEY in .env or Render Environment.'
+      );
+    }
+  }
+
+  async _supabaseRequest(pathname, { method = 'GET', headers = {}, body, rawResponse = false } = {}) {
+    this._assertConfigured();
+    const url = `${env.supabaseUrl}${pathname}`;
+    const res = await fetch(url, {
+      method,
+      headers: {
+        apikey: env.supabaseKey,
+        Authorization: `Bearer ${env.supabaseKey}`,
+        ...headers,
+      },
+      body,
+    });
+
+    if (rawResponse) return res;
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`Supabase ${method} ${pathname} failed (${res.status}): ${text.slice(0, 220)}`);
+    }
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      return res.json();
+    }
+    return null;
+  }
+
+  async _supabaseUpsert(collection, records) {
+    if (!records || records.length === 0) return;
+    const chunkSize = 200;
+    for (let i = 0; i < records.length; i += chunkSize) {
+      const slice = records.slice(i, i + chunkSize).map((item) => ({
+        collection,
+        record_id: this._recordId(item),
+        business_id: item?.businessId ? String(item.businessId) : null,
+        data: item,
+      }));
+      await this._supabaseRequest('/rest/v1/voxly_records?on_conflict=collection,record_id', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        },
+        body: JSON.stringify(slice),
+      });
+    }
+  }
+
+  async _supabaseDeleteIds(collection, recordIds) {
+    if (!recordIds || recordIds.length === 0) return;
+    const chunkSize = 100;
+    for (let i = 0; i < recordIds.length; i += chunkSize) {
+      const slice = recordIds.slice(i, i + chunkSize);
+      const inList = slice.map((id) => `"${String(id).replace(/"/g, '')}"`).join(',');
+      await this._supabaseRequest(
+        `/rest/v1/voxly_records?collection=eq.${encodeURIComponent(collection)}&record_id=in.(${encodeURIComponent(inList)})`,
+        {
+          method: 'DELETE',
+          headers: { Prefer: 'return=minimal' },
+        }
+      );
+    }
   }
 
   async init() {
     if (this.initialized) return;
-    await fs.mkdir(this.dbDir, { recursive: true });
-    await fs.mkdir(this.uploadsDir, { recursive: true });
 
     for (const name of COLLECTIONS) {
-      const filePath = this._collectionPath(name);
-      try {
-        const raw = await fs.readFile(filePath, 'utf8');
-        const parsed = JSON.parse(raw);
-        this.cache.set(name, Array.isArray(parsed) ? parsed : []);
-      } catch (err) {
-        if (err.code === 'ENOENT') {
-          this.cache.set(name, []);
-          await this._atomicWriteJson(filePath, []);
-        } else {
-          throw new Error(`Failed to load local collection "${name}": ${err.message}`);
+      this.cache.set(name, []);
+    }
+
+    if (this.memoryMode) {
+      this.initialized = true;
+      return;
+    }
+
+    this._assertConfigured();
+    const pageSize = 1000;
+    let offset = 0;
+    while (true) {
+      const rows = await this._supabaseRequest(
+        `/rest/v1/voxly_records?select=collection,record_id,data&order=created_at.asc&limit=${pageSize}&offset=${offset}`
+      );
+      if (!Array.isArray(rows) || rows.length === 0) break;
+      for (const row of rows) {
+        if (COLLECTIONS.includes(row.collection) && row.data) {
+          this.cache.get(row.collection).push(row.data);
         }
       }
+      if (rows.length < pageSize) break;
+      offset += pageSize;
     }
 
     this.initialized = true;
   }
 
-  _collectionPath(name) {
-    if (!COLLECTIONS.includes(name)) {
-      throw new Error(`Unknown collection: ${name}`);
-    }
-    return path.join(this.dbDir, `${name}.json`);
-  }
-
-  async _atomicWriteJson(filePath, data) {
-    const tmpPath = `${filePath}.tmp.${process.pid}.${crypto.randomBytes(4).toString('hex')}`;
-    const payload = JSON.stringify(data, null, 2);
-    const retryDelaysMs = [25, 50, 100, 150, 200, 300];
-    const isTransientLock = (err) =>
-      err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES');
-
-    await fs.writeFile(tmpPath, payload, 'utf8');
-    try {
-      for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
-        try {
-          await fs.rename(tmpPath, filePath);
-          return;
-        } catch (err) {
-          if (!isTransientLock(err)) throw err;
-          if (attempt < retryDelaysMs.length) {
-            await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
-          } else {
-            // OneDrive / AV scanners on Windows can briefly hold a handle on the target file during rename;
-            // fall back to direct overwrite so writes do not fail.
-            await fs.writeFile(filePath, payload, 'utf8');
-            return;
-          }
-        }
-      }
-    } finally {
-      await fs.unlink(tmpPath).catch(() => {});
-    }
-  }
-
   async _enqueue(collection, taskFn) {
+    if (!COLLECTIONS.includes(collection)) {
+      throw new Error(`Unknown collection: ${collection}`);
+    }
     await this.init();
     const prev = this.writeQueues.get(collection) || Promise.resolve();
     const next = prev.then(taskFn, taskFn);
@@ -108,6 +169,9 @@ class LocalStore {
   }
 
   async readAll(collection) {
+    if (!COLLECTIONS.includes(collection)) {
+      throw new Error(`Unknown collection: ${collection}`);
+    }
     await this.init();
     const items = this.cache.get(collection) || [];
     return structuredClone(items);
@@ -129,7 +193,9 @@ class LocalStore {
       const cloned = structuredClone(record);
       list.push(cloned);
       this.cache.set(collection, list);
-      await this._atomicWriteJson(this._collectionPath(collection), list);
+      if (!this.memoryMode) {
+        await this._supabaseUpsert(collection, [cloned]);
+      }
       return structuredClone(cloned);
     });
   }
@@ -141,7 +207,9 @@ class LocalStore {
       const cloned = records.map((r) => structuredClone(r));
       list.push(...cloned);
       this.cache.set(collection, list);
-      await this._atomicWriteJson(this._collectionPath(collection), list);
+      if (!this.memoryMode) {
+        await this._supabaseUpsert(collection, cloned);
+      }
       return cloned.map((r) => structuredClone(r));
     });
   }
@@ -155,7 +223,9 @@ class LocalStore {
       const updated = typeof updater === 'function' ? updater(current) : { ...current, ...updater };
       list[idx] = updated;
       this.cache.set(collection, list);
-      await this._atomicWriteJson(this._collectionPath(collection), list);
+      if (!this.memoryMode) {
+        await this._supabaseUpsert(collection, [updated]);
+      }
       return structuredClone(updated);
     });
   }
@@ -164,15 +234,20 @@ class LocalStore {
     return this._enqueue(collection, async () => {
       const list = this.cache.get(collection) || [];
       let count = 0;
+      const changed = [];
       const next = list.map((item) => {
         if (!predicate(item)) return item;
         count += 1;
         const current = structuredClone(item);
-        return typeof updater === 'function' ? updater(current) : { ...current, ...updater };
+        const updated = typeof updater === 'function' ? updater(current) : { ...current, ...updater };
+        changed.push(updated);
+        return updated;
       });
       if (count > 0) {
         this.cache.set(collection, next);
-        await this._atomicWriteJson(this._collectionPath(collection), next);
+        if (!this.memoryMode) {
+          await this._supabaseUpsert(collection, changed);
+        }
       }
       return count;
     });
@@ -182,44 +257,54 @@ class LocalStore {
     return this._enqueue(collection, async () => {
       const list = this.cache.get(collection) || [];
       const kept = [];
-      let removed = 0;
+      const removedIds = [];
       for (const item of list) {
         if (predicate(item)) {
-          removed += 1;
+          removedIds.push(this._recordId(item));
         } else {
           kept.push(item);
         }
       }
-      if (removed > 0) {
+      if (removedIds.length > 0) {
         this.cache.set(collection, kept);
-        await this._atomicWriteJson(this._collectionPath(collection), kept);
+        if (!this.memoryMode) {
+          await this._supabaseDeleteIds(collection, removedIds);
+        }
       }
-      return removed;
+      return removedIds.length;
     });
   }
 
-  _resolveSafeUploadPath(businessId, fileName) {
+  _buildStorageKey(businessId, documentId, ext = 'bin') {
     const safeBiz = String(businessId || '').replace(/[^a-zA-Z0-9_-]/g, '');
-    const safeFile = path.basename(String(fileName || ''));
-    if (!safeBiz || !safeFile) {
-      throw new Error('Invalid storage path components');
+    const safeDoc = String(documentId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const cleanExt = String(ext || 'bin').replace(/[^a-zA-Z0-9]/g, '') || 'bin';
+    if (!safeBiz || !safeDoc) {
+      throw new Error('Invalid storage key components');
     }
-    const targetDir = path.resolve(this.uploadsDir, safeBiz);
-    const targetFile = path.resolve(targetDir, safeFile);
-    if (!targetFile.startsWith(this.uploadsDir + path.sep)) {
-      throw new Error('Unsafe storage path rejected');
-    }
-    return { targetDir, targetFile, storageKey: path.posix.join(safeBiz, safeFile) };
+    return `${safeBiz}/${safeDoc}.${cleanExt}`;
   }
 
   async saveSourceBuffer(businessId, documentId, buffer, ext = 'bin') {
     await this.init();
-    const cleanExt = String(ext || 'bin').replace(/[^a-zA-Z0-9]/g, '') || 'bin';
-    const fileName = `${documentId}.${cleanExt}`;
-    const { targetDir, targetFile, storageKey } = this._resolveSafeUploadPath(businessId, fileName);
-    await fs.mkdir(targetDir, { recursive: true });
-    await fs.writeFile(targetFile, buffer);
-    return { storageKey, filePath: targetFile };
+    const storageKey = this._buildStorageKey(businessId, documentId, ext);
+    if (this.memoryMode) {
+      this.memoryFiles.set(storageKey, Buffer.from(buffer));
+      return { storageKey, filePath: storageKey };
+    }
+
+    await this._supabaseRequest(
+      `/storage/v1/object/${encodeURIComponent(env.supabaseStorageBucket)}/${storageKey}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'x-upsert': 'true',
+        },
+        body: buffer,
+      }
+    );
+    return { storageKey, filePath: storageKey };
   }
 
   async savePdfBuffer(businessId, documentId, buffer) {
@@ -232,8 +317,20 @@ class LocalStore {
     if (parts.length !== 2) {
       throw new Error('Invalid storage key');
     }
-    const { targetFile } = this._resolveSafeUploadPath(parts[0], parts[1]);
-    return fs.readFile(targetFile);
+    if (this.memoryMode) {
+      const buf = this.memoryFiles.get(storageKey);
+      if (!buf) throw new Error('Stored file not found');
+      return buf;
+    }
+
+    const res = await this._supabaseRequest(
+      `/storage/v1/object/${encodeURIComponent(env.supabaseStorageBucket)}/${parts[0]}/${parts[1]}`,
+      { method: 'GET', rawResponse: true }
+    );
+    if (!res.ok) {
+      throw new Error(`Failed to read file from Supabase Storage (${res.status})`);
+    }
+    return Buffer.from(await res.arrayBuffer());
   }
 
   async deletePdfFile(storageKey) {
@@ -241,20 +338,23 @@ class LocalStore {
     await this.init();
     const parts = String(storageKey).split('/').filter(Boolean);
     if (parts.length !== 2) return;
-    const { targetFile } = this._resolveSafeUploadPath(parts[0], parts[1]);
-    await fs.rm(targetFile, { force: true });
+    if (this.memoryMode) {
+      this.memoryFiles.delete(storageKey);
+      return;
+    }
+
+    await this._supabaseRequest(
+      `/storage/v1/object/${encodeURIComponent(env.supabaseStorageBucket)}/${parts[0]}/${parts[1]}`,
+      { method: 'DELETE', rawResponse: true }
+    ).catch(() => {});
   }
 
   async deleteBusinessUploads(businessId) {
     await this.init();
-    const safeBiz = String(businessId || '').replace(/[^a-zA-Z0-9_-]/g, '');
-    if (!safeBiz) return;
-    const targetDir = path.resolve(this.uploadsDir, safeBiz);
-    if (targetDir.startsWith(this.uploadsDir + path.sep)) {
-      await fs.rm(targetDir, { recursive: true, force: true });
-    }
+    const docs = await this.find('documents', (d) => d.businessId === businessId);
+    await Promise.all(docs.map((doc) => this.deletePdfFile(doc.storageKey)));
   }
 }
 
-export const localStore = new LocalStore();
-export { LocalStore };
+export const localStore = new SupabaseStore();
+export { SupabaseStore };

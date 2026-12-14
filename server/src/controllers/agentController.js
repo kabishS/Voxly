@@ -5,6 +5,20 @@ import { recordVoiceInteraction } from '../services/voiceService.js';
 import { AppError } from '../utils/errors.js';
 import { validateAgentCreate, validateAgentPatch } from '../validators/schemas.js';
 
+function generateAgentApiKey() {
+  return `vx_agt_${crypto.randomBytes(12).toString('hex')}`;
+}
+
+async function ensureAgentApiKey(agent) {
+  if (agent.agentApiKey) return agent;
+  const updated = await localStore.updateOne(
+    'agents',
+    (a) => a.id === agent.id && a.businessId === agent.businessId,
+    { agentApiKey: generateAgentApiKey() }
+  );
+  return updated || agent;
+}
+
 async function getOwnedAgentOrThrow(businessId, agentId) {
   const agent = await localStore.findOne(
     'agents',
@@ -13,11 +27,12 @@ async function getOwnedAgentOrThrow(businessId, agentId) {
   if (!agent) {
     throw new AppError(404, 'Voice Agent not found in this workspace.', 'AGENT_NOT_FOUND');
   }
-  return agent;
+  return ensureAgentApiKey(agent);
 }
 
 export async function listAgents(req, res) {
-  const agents = await localStore.find('agents', (a) => a.businessId === req.business.businessId);
+  const rawAgents = await localStore.find('agents', (a) => a.businessId === req.business.businessId);
+  const agents = await Promise.all(rawAgents.map(ensureAgentApiKey));
   agents.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   res.status(200).json({ agents });
 }
@@ -54,6 +69,7 @@ export async function createAgent(req, res) {
     id: `agt_${slug}_${crypto.randomBytes(4).toString('hex')}`,
     businessId: req.business.businessId,
     publicWidgetId: `pub_${crypto.randomBytes(8).toString('hex')}`,
+    agentApiKey: generateAgentApiKey(),
     ...fields,
     greeting:
       fields.greeting ||
@@ -77,6 +93,16 @@ export async function updateAgent(req, res) {
     'agents',
     (a) => a.id === req.params.agentId && a.businessId === req.business.businessId,
     { ...patch, updatedAt: new Date().toISOString() }
+  );
+  res.status(200).json({ agent: updated });
+}
+
+export async function rotateAgentKey(req, res) {
+  await getOwnedAgentOrThrow(req.business.businessId, req.params.agentId);
+  const updated = await localStore.updateOne(
+    'agents',
+    (a) => a.id === req.params.agentId && a.businessId === req.business.businessId,
+    { agentApiKey: generateAgentApiKey(), updatedAt: new Date().toISOString() }
   );
   res.status(200).json({ agent: updated });
 }
@@ -115,14 +141,19 @@ export async function testAgent(req, res) {
     history: req.body?.history,
   });
 
-  await recordVoiceInteraction({
+  const session = await recordVoiceInteraction({
     business: req.business,
     agent,
     query,
     ragResult,
     channel: 'dashboard_test',
     durationSeconds: 18,
+    sessionId: req.body?.sessionId,
   });
 
-  res.status(200).json(ragResult);
+  res.status(200).json({
+    sessionId: session.id,
+    conversationCode: session.conversationCode,
+    ...ragResult,
+  });
 }

@@ -46,7 +46,13 @@ export const env = {
   serverRoot: SERVER_ROOT,
   projectRoot: PROJECT_ROOT,
   distDir: path.join(PROJECT_ROOT, 'dist'),
-  storageDir: path.resolve(SERVER_ROOT, process.env.STORAGE_DIR || 'storage'),
+  supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/$/, ''),
+  supabaseKey:
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    '',
+  supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET || 'voxly-uploads',
   corsOrigins: parseOrigins(process.env.CORS_ORIGINS),
   sessionSecret:
     process.env.SESSION_SECRET ||

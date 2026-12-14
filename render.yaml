@@ -27,6 +27,12 @@ services:
         sync: false
       - key: RAZORPAY_KEY_SECRET
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: voxly-uploads
       - key: CUSTOM_RATE_BASE_INR
         value: "199"
       - key: CUSTOM_RATE_PER_AGENT_INR

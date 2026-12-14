@@ -22,6 +22,7 @@ router.post('/', asyncHandler(agentController.createAgent));
 router.get('/:agentId', asyncHandler(agentController.getAgent));
 router.patch('/:agentId', asyncHandler(agentController.updateAgent));
 router.delete('/:agentId', asyncHandler(agentController.deleteAgent));
+router.post('/:agentId/rotate-key', asyncHandler(agentController.rotateAgentKey));
 router.post('/:agentId/test', asyncHandler(agentController.testAgent));
 
 router.get('/:agentId/documents', asyncHandler(documentController.listDocumentsForAgent));

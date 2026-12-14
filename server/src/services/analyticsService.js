@@ -140,8 +140,24 @@ export async function getAnalyticsOverview({ businessId, range = '30d', agentId 
   }
 
   const recentSessions = [...current]
-    .sort((a, b) => new Date(b.timestampIso).getTime() - new Date(a.timestampIso).getTime())
-    .slice(0, 25);
+    .sort(
+      (a, b) =>
+        new Date(b.updatedAt || b.timestampIso).getTime() -
+        new Date(a.updatedAt || a.timestampIso).getTime()
+    )
+    .slice(0, 25)
+    .map((s, idx) => ({
+      ...s,
+      conversationCode:
+        s.conversationCode ||
+        `#d${String(Math.abs([...String(s.id || idx)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 1059)) % 9000 + 1000)}`,
+      detectedLanguage: s.detectedLanguage || { code: 'en-US', name: 'English' },
+      messages: Array.isArray(s.messages)
+        ? s.messages
+        : s.topic
+          ? [{ role: 'user', text: s.topic, language: 'English', timestampIso: s.timestampIso }]
+          : [],
+    }));
 
   const csatEstimate = (4.1 + (resolvedCount / current.length) * 0.8).toFixed(1);
 

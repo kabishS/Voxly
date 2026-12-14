@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Check, CheckCircle2, Copy, Globe, Plus, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Check, CheckCircle2, Copy, Globe, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
 import { API_BASE_URL, isApiConfigured, voxlyApi } from '../services/api';
 import { AppShell } from '../components/AppShell';
@@ -26,6 +27,7 @@ export default function EmbedIntegration() {
   const embedSnippet = `<script
   src="${widgetScriptUrl}"
   data-agent-id="${agent?.id || 'YOUR_AGENT_ID'}"
+  data-api-key="vx_agt_xxxxxxxxxxxxxx"
   data-position="${agent?.screenPosition || 'bottom-right'}"
   data-theme="${agent?.theme || 'cobalt'}"
   async
@@ -115,6 +117,7 @@ export default function RootLayout({ children }) {
         <Script
           src="${widgetScriptUrl}"
           data-agent-id="${agent?.id || 'agt_aria_9f3c2a1b'}"
+          data-api-key="vx_agt_xxxxxxxxxxxxxx"
           data-position="${agent?.screenPosition || 'bottom-right'}"
           data-theme="${agent?.theme || 'cobalt'}"
           strategy="afterInteractive"
@@ -177,6 +180,18 @@ ${embedSnippet}`,
         <pre className="code-block">
           <code>{embedSnippet}</code>
         </pre>
+
+        <div className="vox-subpanel flex-between flex-wrap" style={{ gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <KeyRound size={15} className="primary-text" aria-hidden="true" />
+            <span className="text-body-sm muted-text">
+              Replace <code className="text-mono-sm">vx_agt_xxxxxxxxxxxxxx</code> with this agent&apos;s API key from Settings.
+            </span>
+          </div>
+          <Link to="/settings" className="text-label-md primary-text">
+            Get API key in Settings →
+          </Link>
+        </div>
 
         <div className="flex-between flex-wrap" style={{ paddingTop: 4 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

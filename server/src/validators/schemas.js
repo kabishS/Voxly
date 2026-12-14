@@ -144,6 +144,38 @@ export function validateBusinessPatch(body = {}) {
   return patch;
 }
 
+const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const ALLOWED_WIDGET_ICONS = new Set(['orb', 'mic', 'headphones', 'sparkles', 'message']);
+
+function sanitizeHexColor(raw, fallback) {
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const val = String(raw).trim();
+  if (!HEX_COLOR_RE.test(val)) {
+    throw new AppError(400, `Invalid color value "${val}". Use hex format like #0037B0.`, 'VALIDATION_ERROR');
+  }
+  return val;
+}
+
+function sanitizeLogoUrl(raw) {
+  if (raw === undefined || raw === null) return '';
+  const val = String(raw).trim();
+  if (!val) return '';
+  if (val.length > 300000) {
+    throw new AppError(400, 'Company logo image is too large (max ~220KB).', 'VALIDATION_ERROR');
+  }
+  if (
+    /^https?:\/\/.+/i.test(val) ||
+    /^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,[a-z0-9+/=]+$/i.test(val)
+  ) {
+    return val;
+  }
+  throw new AppError(
+    400,
+    'Company logo must be an HTTP/HTTPS image URL or uploaded PNG/JPG/SVG/WEBP image.',
+    'VALIDATION_ERROR'
+  );
+}
+
 export function validateAgentCreate(body = {}) {
   const name = String(body.name || '').trim();
   if (name.length < 2 || name.length > 80) {
@@ -185,10 +217,19 @@ export function validateAgentCreate(body = {}) {
     description,
     greeting: String(body.greeting || '').trim().slice(0, 500),
     speakingSpeed,
+    voicePitch: clampNumber(body.voicePitch ?? voice.pitch ?? 1.0, 0.75, 1.35, 1.0),
+    autoDetectLanguage: body.autoDetectLanguage !== undefined ? Boolean(body.autoDetectLanguage) : true,
     turnTakingPauseMs,
     buttonLabel: String(body.buttonLabel || 'Talk to Support').trim().slice(0, 40),
     screenPosition: ALLOWED_POSITIONS.has(body.screenPosition) ? body.screenPosition : 'bottom-right',
     theme: ALLOWED_THEMES.has(body.theme) ? body.theme : 'cobalt',
+    primaryColor: sanitizeHexColor(body.primaryColor, '#0037B0'),
+    backgroundColor: sanitizeHexColor(body.backgroundColor, '#ffffff'),
+    textColor: sanitizeHexColor(body.textColor, '#1a1b23'),
+    micButtonColor: sanitizeHexColor(body.micButtonColor, '#0037B0'),
+    companyLogo: sanitizeLogoUrl(body.companyLogo),
+    widgetIcon: ALLOWED_WIDGET_ICONS.has(body.widgetIcon) ? body.widgetIcon : 'orb',
+    welcomeMessage: String(body.welcomeMessage || body.greeting || '').trim().slice(0, 500),
     websiteWidget: body.websiteWidget !== undefined ? Boolean(body.websiteWidget) : status === 'Live',
     bargeIn: body.bargeIn !== undefined ? Boolean(body.bargeIn) : true,
     humanHandoff: body.humanHandoff !== undefined ? Boolean(body.humanHandoff) : true,
@@ -253,6 +294,14 @@ export function validateAgentPatch(body = {}) {
     patch.speakingSpeed = clampNumber(body.speakingSpeed, 0.8, 1.3, 1.0);
   }
 
+  if (body.voicePitch !== undefined) {
+    patch.voicePitch = clampNumber(body.voicePitch, 0.75, 1.35, 1.0);
+  }
+
+  if (body.autoDetectLanguage !== undefined) {
+    patch.autoDetectLanguage = Boolean(body.autoDetectLanguage);
+  }
+
   if (body.turnTakingPauseMs !== undefined) {
     patch.turnTakingPauseMs = clampNumber(body.turnTakingPauseMs, 250, 900, 450);
   }
@@ -273,6 +322,31 @@ export function validateAgentPatch(body = {}) {
       throw new AppError(400, 'Invalid widget theme.', 'VALIDATION_ERROR');
     }
     patch.theme = body.theme;
+  }
+
+  if (body.primaryColor !== undefined) {
+    patch.primaryColor = sanitizeHexColor(body.primaryColor, '#0037B0');
+  }
+  if (body.backgroundColor !== undefined) {
+    patch.backgroundColor = sanitizeHexColor(body.backgroundColor, '#ffffff');
+  }
+  if (body.textColor !== undefined) {
+    patch.textColor = sanitizeHexColor(body.textColor, '#1a1b23');
+  }
+  if (body.micButtonColor !== undefined) {
+    patch.micButtonColor = sanitizeHexColor(body.micButtonColor, '#0037B0');
+  }
+  if (body.companyLogo !== undefined) {
+    patch.companyLogo = sanitizeLogoUrl(body.companyLogo);
+  }
+  if (body.widgetIcon !== undefined) {
+    if (!ALLOWED_WIDGET_ICONS.has(body.widgetIcon)) {
+      throw new AppError(400, 'Invalid widget icon selection.', 'VALIDATION_ERROR');
+    }
+    patch.widgetIcon = body.widgetIcon;
+  }
+  if (body.welcomeMessage !== undefined) {
+    patch.welcomeMessage = String(body.welcomeMessage).trim().slice(0, 500);
   }
 
   if (body.websiteWidget !== undefined) patch.websiteWidget = Boolean(body.websiteWidget);

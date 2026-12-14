@@ -52,7 +52,7 @@ export async function configureWidget(req, res) {
 
 export async function getPublicWidget(req, res) {
   const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId);
-  assertWidgetOriginAllowed(req, business);
+  assertWidgetOriginAllowed(req, business, agent);
 
   res.status(200).json({
     widget: buildPublicWidgetConfig(agent, business),
@@ -61,7 +61,7 @@ export async function getPublicWidget(req, res) {
 
 export async function startPublicWidgetSession(req, res) {
   const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId);
-  assertWidgetOriginAllowed(req, business);
+  assertWidgetOriginAllowed(req, business, agent);
 
   if (agent.status !== 'Live' || agent.websiteWidget === false) {
     throw new AppError(503, 'This Voice Agent is currently paused or inactive.', 'AGENT_INACTIVE');

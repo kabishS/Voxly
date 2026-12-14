@@ -60,6 +60,7 @@ export const voxlyApi = {
     update: (agentId, payload) =>
       request(`/api/agents/${agentId}`, { method: 'PATCH', body: JSON.stringify(payload) }),
     remove: (agentId) => request(`/api/agents/${agentId}`, { method: 'DELETE' }),
+    rotateKey: (agentId) => request(`/api/agents/${agentId}/rotate-key`, { method: 'POST' }),
     test: (agentId, payload) =>
       request(`/api/agents/${agentId}/test`, { method: 'POST', body: JSON.stringify(payload) }),
   },

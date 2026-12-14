@@ -6,7 +6,7 @@ import { AppError } from '../utils/errors.js';
 
 export async function transcribePublicVoice(req, res) {
   const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId);
-  assertWidgetOriginAllowed(req, business);
+  assertWidgetOriginAllowed(req, business, agent);
 
   if (agent.status !== 'Live') {
     throw new AppError(503, 'Voice Agent is currently paused.', 'AGENT_INACTIVE');
@@ -30,7 +30,7 @@ export async function transcribePublicVoice(req, res) {
 
 export async function answerPublicVoice(req, res) {
   const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId);
-  assertWidgetOriginAllowed(req, business);
+  assertWidgetOriginAllowed(req, business, agent);
 
   if (agent.status !== 'Live' || agent.websiteWidget === false) {
     throw new AppError(503, 'This Voice Agent is currently paused or offline.', 'AGENT_INACTIVE');
@@ -59,10 +59,12 @@ export async function answerPublicVoice(req, res) {
     ragResult,
     channel: 'widget',
     durationSeconds: 26,
+    sessionId: req.body?.sessionId,
   });
 
   res.status(200).json({
     sessionId: session.id,
+    conversationCode: session.conversationCode,
     ...ragResult,
   });
 }
