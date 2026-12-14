@@ -278,7 +278,7 @@ export default function Settings() {
         className="text-body-sm muted-text"
         style={{ textAlign: 'center', paddingTop: 4, paddingBottom: 8 }}
       >
-        v.0.01
+        v.0.04
       </div>
 
       {/* Rotate Key Confirmation */}
