@@ -13,6 +13,7 @@ server/storage/
 .env
 .env.local
 .env.*.local
+.renderenv
 server/.env
 
 # Logs
