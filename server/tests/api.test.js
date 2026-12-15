@@ -244,6 +244,7 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   assert.equal(scriptRes.status, 200);
   const scriptText = await scriptRes.text();
   assert.ok(scriptText.includes('voxly-voice-widget-host'));
+  assert.doesNotThrow(() => new Function(scriptText));
 
   // 7b. Multi-source Knowledge Base ingestion (CSV, Excel, Text feed, URL safety)
   const csvForm = new FormData();

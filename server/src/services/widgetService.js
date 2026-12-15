@@ -277,7 +277,7 @@ export function renderEmbedWidgetScript() {
     };
     const launcherIconHtml = iconSvgs[config.widgetIcon] || iconSvgs.orb;
     const logoHtml = config.companyLogo
-      ? '<img src="' + esc(config.companyLogo) + '" alt="" class="vx-head-logo" onerror="this.style.display=\'none\'" />'
+      ? '<img src="' + esc(config.companyLogo) + '" alt="" class="vx-head-logo" />'
       : '';
 
     const raysMarkup = Array.from({ length: 36 }, (_, i) => {
@@ -386,6 +386,12 @@ export function renderEmbedWidgetScript() {
     const tabSpeak = shadow.getElementById('vx-tab-speak');
     const tabChat = shadow.getElementById('vx-tab-chat');
     const muteBtn = shadow.getElementById('vx-mute');
+    const logoImg = shadow.querySelector('.vx-head-logo');
+    if (logoImg) {
+      logoImg.addEventListener('error', () => {
+        logoImg.style.display = 'none';
+      });
+    }
 
     function setOrbState(nextStage, captionText) {
       stage = nextStage;
