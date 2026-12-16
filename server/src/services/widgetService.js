@@ -3,14 +3,25 @@ import { NEURAL_VOICES } from '../config/constants.js';
 import { localStore } from '../storage/localStore.js';
 import { AppError } from '../utils/errors.js';
 
-export async function resolvePublicAgent(identifier) {
-  if (!identifier) {
-    throw new AppError(404, 'Voice agent identifier is required.', 'NOT_FOUND');
+export async function resolvePublicAgent(identifier, req = null) {
+  const headerKey = String(req?.headers?.['x-agent-key'] || '').trim();
+  if (!identifier && !headerKey) {
+    throw new AppError(404, 'Voice agent identifier or API key is required.', 'NOT_FOUND');
   }
-  const agent = await localStore.findOne(
-    'agents',
-    (a) => a.publicWidgetId === identifier || a.id === identifier
-  );
+
+  let agent = null;
+  if (headerKey && (!identifier || identifier === 'by-key')) {
+    agent = await localStore.findOne('agents', (a) => a.agentApiKey === headerKey);
+  } else {
+    agent = await localStore.findOne(
+      'agents',
+      (a) =>
+        a.publicWidgetId === identifier ||
+        a.id === identifier ||
+        a.agentApiKey === identifier
+    );
+  }
+
   if (!agent) {
     throw new AppError(404, 'Voice agent widget not found.', 'WIDGET_NOT_FOUND');
   }
@@ -115,12 +126,15 @@ export function renderEmbedWidgetScript() {
   return `(() => {
   const script =
     document.currentScript ||
+    document.querySelector('script[src*="voice-orb"][data-api-key]') ||
     document.querySelector('script[data-agent-id][src*="voice-orb"]') ||
+    document.querySelector('script[data-api-key]') ||
     document.querySelector('script[data-agent-id]');
   if (!script) return;
-  const agentId = script.getAttribute('data-agent-id');
-  if (!agentId) return;
+  const rawAgentId = (script.getAttribute('data-agent-id') || '').trim();
   const agentKey = (script.getAttribute('data-api-key') || '').trim();
+  const agentId = rawAgentId || (agentKey ? 'by-key' : '');
+  if (!agentId) return;
   const posAttr = script.getAttribute('data-position');
   const themeAttr = script.getAttribute('data-theme');
   let derivedOrigin = '${apiOrigin}';

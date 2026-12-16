@@ -14,6 +14,7 @@ import {
   signSessionToken,
   verifyPassword,
 } from '../services/authService.js';
+import { assertBusinessActive } from '../services/superAdminService.js';
 import {
   buildProviderAuthorizeUrl,
   clearOAuthStateCookie,
@@ -116,6 +117,7 @@ export async function login(req, res) {
   if (!business) {
     throw new AppError(404, 'Associated business workspace not found.', 'WORKSPACE_NOT_FOUND');
   }
+  await assertBusinessActive(business);
 
   const token = signSessionToken({ userId: user.userId, businessId: business.businessId });
   setSessionCookie(res, token);

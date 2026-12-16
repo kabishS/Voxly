@@ -130,8 +130,273 @@ export async function listRegisteredBusinesses(search = '') {
       activePlan: biz.plan || 'Free',
       totalAiTokensUsed: Number(biz.usedAiTokens || 0),
       aiAgentsCount: agentCountByBizId.get(biz.businessId) || 0,
+      accountStatus:
+        biz.accountStatus === 'temp_blocked' &&
+        biz.blockedUntilMs &&
+        Date.now() >= Number(biz.blockedUntilMs)
+          ? 'active'
+          : biz.accountStatus || 'active',
+      blockedUntilIst: biz.blockedUntilIst || '',
     });
   }
 
   return rows;
+}
+
+export async function assertBusinessActive(business) {
+  if (!business) return business;
+  if (business.accountStatus === 'suspended') {
+    const err = new Error('This workspace has been suspended by Voxly Super Admin.');
+    err.statusCode = 403;
+    err.code = 'ACCOUNT_SUSPENDED';
+    throw err;
+  }
+  if (business.accountStatus === 'temp_blocked' && business.blockedUntilMs) {
+    if (Date.now() < Number(business.blockedUntilMs)) {
+      const err = new Error(
+        `This workspace is temporarily blocked until ${business.blockedUntilIst || formatIstTimestamp(business.blockedUntilMs)}.`
+      );
+      err.statusCode = 403;
+      err.code = 'ACCOUNT_BLOCKED';
+      throw err;
+    }
+    // Block expired: auto-restore
+    await localStore.updateOne(
+      'businesses',
+      (b) => b.businessId === business.businessId,
+      { accountStatus: 'active', blockedUntilMs: null, blockedUntilIst: '' }
+    );
+  }
+  return business;
+}
+
+export async function updateBusinessAccountStatus({
+  businessId,
+  action,
+  duration = 'day',
+  customEndTimeIst = '',
+}) {
+  const biz = await localStore.findOne('businesses', (b) => b.businessId === businessId);
+  if (!biz) {
+    throw new Error('Business workspace not found.');
+  }
+
+  const nowMs = Date.now();
+  let patch;
+
+  if (action === 'activate') {
+    patch = {
+      accountStatus: 'active',
+      blockedUntilMs: null,
+      blockedUntilIst: '',
+      updatedAt: new Date(nowMs).toISOString(),
+    };
+  } else if (action === 'suspend') {
+    patch = {
+      accountStatus: 'suspended',
+      blockedUntilMs: null,
+      blockedUntilIst: '',
+      updatedAt: new Date(nowMs).toISOString(),
+    };
+  } else if (action === 'temp_block') {
+    const DURATIONS_MS = {
+      day: 24 * 60 * 60 * 1000,
+      week: 7 * 24 * 60 * 60 * 1000,
+      month: 30 * 24 * 60 * 60 * 1000,
+      year: 365 * 24 * 60 * 60 * 1000,
+    };
+
+    let blockedUntilMs;
+    if (duration === 'custom') {
+      blockedUntilMs = parseIstEndTime(customEndTimeIst);
+      if (!Number.isFinite(blockedUntilMs) || blockedUntilMs <= nowMs + 5000) {
+        throw new Error('Custom block end time (IST) must be in the future.');
+      }
+    } else if (DURATIONS_MS[duration]) {
+      blockedUntilMs = nowMs + DURATIONS_MS[duration];
+    } else {
+      throw new Error('Invalid block duration. Use day, week, month, year, or custom.');
+    }
+
+    patch = {
+      accountStatus: 'temp_blocked',
+      blockedUntilMs,
+      blockedUntilIst: formatIstTimestamp(blockedUntilMs),
+      updatedAt: new Date(nowMs).toISOString(),
+    };
+  } else {
+    throw new Error('Invalid account action.');
+  }
+
+  const updated = await localStore.updateOne(
+    'businesses',
+    (b) => b.businessId === businessId,
+    patch
+  );
+  return updated;
+}
+
+export async function deleteBusinessAccount(businessId) {
+  const biz = await localStore.findOne('businesses', (b) => b.businessId === businessId);
+  if (!biz) {
+    throw new Error('Business workspace not found.');
+  }
+
+  await Promise.all([
+    localStore.deleteBusinessUploads(businessId),
+    localStore.deleteWhere('chunks', (c) => c.businessId === businessId),
+    localStore.deleteWhere('documents', (d) => d.businessId === businessId),
+    localStore.deleteWhere('agents', (a) => a.businessId === businessId),
+    localStore.deleteWhere('sessions', (s) => s.businessId === businessId),
+    localStore.deleteWhere('usage', (u) => u.businessId === businessId),
+    localStore.deleteWhere('customPlans', (c) => c.businessId === businessId),
+    localStore.deleteWhere('payments', (p) => p.businessId === businessId),
+    localStore.deleteWhere('users', (u) => u.businessId === businessId),
+    localStore.deleteWhere('businesses', (b) => b.businessId === businessId),
+  ]);
+
+  return { ok: true, businessId };
+}
+
+const SYSTEM_UPDATE_ID = 'system_update';
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+export function formatIstTimestamp(epochMs) {
+  return (
+    new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    }).format(new Date(epochMs)) + ' IST'
+  );
+}
+
+export function getCurrentIstDatetimeLocal(offsetMinutes = 15) {
+  const istShifted = new Date(Date.now() + IST_OFFSET_MS + offsetMinutes * 60 * 1000);
+  return istShifted.toISOString().slice(0, 16);
+}
+
+export function parseIstEndTime(rawEndTime) {
+  const clean = String(rawEndTime || '').trim();
+  if (!clean) return NaN;
+
+  // Support "YYYY-MM-DDTHH:mm" or "YYYY-MM-DD HH:mm" explicitly as IST (+05:30)
+  const fullMatch = clean.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?$/);
+  if (fullMatch) {
+    const [, datePart, hmPart, secPart = '00'] = fullMatch;
+    return new Date(`${datePart}T${hmPart}:${secPart}+05:30`).getTime();
+  }
+
+  // Support "HH:mm" (today in IST)
+  const timeOnlyMatch = clean.match(/^(\d{2}:\d{2})(?::(\d{2}))?$/);
+  if (timeOnlyMatch) {
+    const todayIst = new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
+    const [, hmPart, secPart = '00'] = timeOnlyMatch;
+    return new Date(`${todayIst}T${hmPart}:${secPart}+05:30`).getTime();
+  }
+
+  // Fallback ISO with explicit offset
+  return new Date(clean).getTime();
+}
+
+export async function getSystemUpdateStatus() {
+  const serverNowMs = Date.now();
+  const record = await localStore.findOne('systemSettings', (r) => r.id === SYSTEM_UPDATE_ID);
+
+  if (!record || !record.active) {
+    return {
+      active: false,
+      title: '',
+      startedAtMs: null,
+      endsAtMs: null,
+      endsAtIst: '',
+      progressPct: 0,
+      serverNowMs,
+      serverNowIst: formatIstTimestamp(serverNowMs),
+      defaultEndIst: getCurrentIstDatetimeLocal(15),
+    };
+  }
+
+  if (serverNowMs >= Number(record.endsAtMs || 0)) {
+    await localStore.updateOne('systemSettings', (r) => r.id === SYSTEM_UPDATE_ID, {
+      active: false,
+      updatedAt: new Date(serverNowMs).toISOString(),
+    });
+    return {
+      active: false,
+      title: '',
+      startedAtMs: null,
+      endsAtMs: null,
+      endsAtIst: '',
+      progressPct: 100,
+      serverNowMs,
+      serverNowIst: formatIstTimestamp(serverNowMs),
+      defaultEndIst: getCurrentIstDatetimeLocal(15),
+    };
+  }
+
+  const total = Math.max(1000, record.endsAtMs - record.startedAtMs);
+  const elapsed = Math.max(0, serverNowMs - record.startedAtMs);
+  const progressPct = Math.min(99, Math.max(0, Math.round((elapsed / total) * 100)));
+
+  return {
+    active: true,
+    title: record.title,
+    startedAtMs: record.startedAtMs,
+    endsAtMs: record.endsAtMs,
+    endsAtIst: record.endsAtIst || formatIstTimestamp(record.endsAtMs),
+    progressPct,
+    serverNowMs,
+    serverNowIst: formatIstTimestamp(serverNowMs),
+    defaultEndIst: getCurrentIstDatetimeLocal(15),
+  };
+}
+
+export async function startSystemUpdate({ title, endTimeIst, adminEmail }) {
+  const cleanTitle = String(title || '').trim();
+  if (cleanTitle.length < 2 || cleanTitle.length > 120) {
+    throw new Error('Update title must be between 2 and 120 characters.');
+  }
+
+  const endsAtMs = parseIstEndTime(endTimeIst);
+  const serverNowMs = Date.now();
+  if (!Number.isFinite(endsAtMs) || endsAtMs <= serverNowMs + 5000) {
+    throw new Error('End time (IST) must be in the future.');
+  }
+
+  const record = {
+    id: SYSTEM_UPDATE_ID,
+    active: true,
+    title: cleanTitle,
+    startedAtMs: serverNowMs,
+    endsAtMs,
+    endsAtIst: formatIstTimestamp(endsAtMs),
+    updatedBy: adminEmail || 'super_admin',
+    updatedAt: new Date(serverNowMs).toISOString(),
+  };
+
+  const existing = await localStore.findOne('systemSettings', (r) => r.id === SYSTEM_UPDATE_ID);
+  if (existing) {
+    await localStore.updateOne('systemSettings', (r) => r.id === SYSTEM_UPDATE_ID, record);
+  } else {
+    await localStore.insert('systemSettings', record);
+  }
+
+  return getSystemUpdateStatus();
+}
+
+export async function stopSystemUpdate() {
+  const existing = await localStore.findOne('systemSettings', (r) => r.id === SYSTEM_UPDATE_ID);
+  if (existing) {
+    await localStore.updateOne('systemSettings', (r) => r.id === SYSTEM_UPDATE_ID, {
+      active: false,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  return getSystemUpdateStatus();
 }

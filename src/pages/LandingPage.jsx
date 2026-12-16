@@ -10,6 +10,7 @@ import {
   PauseCircle,
   PlayCircle,
   Sliders,
+  Star,
   Upload,
   X,
 } from 'lucide-react';
@@ -27,6 +28,8 @@ export default function LandingPage() {
   const [samplePlaying, setSamplePlaying] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [customPlanOpen, setCustomPlanOpen] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState(null);
   const [infoModal, setInfoModal] = useState(null);
   const [contactForm, setContactForm] = useState({ name: '', email: '', company: '', notes: '' });
   const [contactError, setContactError] = useState('');
@@ -106,6 +109,9 @@ export default function LandingPage() {
             <a href="#pricing" className="text-label-lg muted-text">
               Pricing
             </a>
+            <a href="#reviews" className="text-label-lg muted-text">
+              Reviews
+            </a>
             <a href="#docs" className="text-label-lg muted-text">
               Embed docs
             </a>
@@ -152,6 +158,9 @@ export default function LandingPage() {
           <a href="#pricing" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
             Pricing
           </a>
+          <a href="#reviews" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
+            Reviews
+          </a>
           <a href="#docs" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
             Embed docs
           </a>
@@ -178,11 +187,11 @@ export default function LandingPage() {
               </div>
 
               <h1 className="text-display-lg" style={{ color: 'var(--color-on-surface)' }}>
-                Turn your PDFs into a live AI voice support agent
+                Turn your docs into a live AI voice support agent
               </h1>
 
               <p className="text-body-lg muted-text" style={{ maxWidth: '58ch' }}>
-                Upload your product manuals, pricing sheets, and FAQ PDFs. Voxly indexes every page and deploys a human-sounding voice assistant onto your website in two minutes.
+                Upload PDFs, CSVs, Excel sheets, website URLs, or text guides. Voxly indexes every detail and deploys a multilingual voice &amp; chat assistant onto your site in two minutes.
               </p>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
@@ -204,7 +213,7 @@ export default function LandingPage() {
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, paddingTop: 4 }}>
-                {['14-day free trial', 'One-line HTML embed', '29 languages supported'].map((item) => (
+                {['Free plan to start', 'One-line HTML embed', 'Multi-language auto-detect'].map((item) => (
                   <span
                     key={item}
                     className="text-body-sm muted-text"
@@ -317,11 +326,14 @@ export default function LandingPage() {
         <section id="workflow" className="landing-section landing-section--banded">
           <div className="site-container stack-lg">
             <div className="stack-sm" style={{ maxWidth: 640 }}>
+              <Badge tone="info" style={{ alignSelf: 'flex-start' }}>
+                How it works
+              </Badge>
               <h2 className="text-headline-md" style={{ color: 'var(--color-on-surface)' }}>
-                From PDF documentation to live website voice support
+                From business knowledge to live website voice support
               </h2>
               <p className="text-body-lg muted-text">
-                No complex flowcharts or brittle decision trees. Upload your business documents and go live.
+                No complex flowcharts or brittle decision trees. Upload your knowledge sources, brand your widget, and go live in three steps.
               </p>
             </div>
 
@@ -330,14 +342,17 @@ export default function LandingPage() {
                 className="vox-card stack-md"
                 style={{ backgroundColor: 'var(--color-surface)', boxShadow: 'none' }}
               >
-                <span className="icon-box icon-box--secondary">
-                  <Upload size={20} aria-hidden="true" />
-                </span>
+                <div className="flex-between">
+                  <span className="icon-box icon-box--secondary">
+                    <Upload size={20} aria-hidden="true" />
+                  </span>
+                  <span className="text-mono-sm primary-text">STEP 01</span>
+                </div>
                 <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-                  Upload PDFs &amp; FAQs
+                  Feed Knowledge Base
                 </h3>
                 <p className="text-body-md muted-text">
-                  Drop product catalogs, return policies, and help guides. Voxly chunks and indexes them automatically.
+                  Upload PDFs, CSVs, Excel files, website URLs, or text notes. Voxly chunks and indexes every answer automatically.
                 </p>
               </article>
 
@@ -345,14 +360,17 @@ export default function LandingPage() {
                 className="vox-card stack-md"
                 style={{ backgroundColor: 'var(--color-surface)', boxShadow: 'none' }}
               >
-                <span className="icon-box icon-box--secondary">
-                  <Sliders size={20} aria-hidden="true" />
-                </span>
+                <div className="flex-between">
+                  <span className="icon-box icon-box--secondary">
+                    <Sliders size={20} aria-hidden="true" />
+                  </span>
+                  <span className="text-mono-sm primary-text">STEP 02</span>
+                </div>
                 <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-                  Customize voice &amp; tone
+                  Customize in AI Voice Studio
                 </h3>
                 <p className="text-body-md muted-text">
-                  Select a natural neural voice, tune speaking speed, set barge-in sensitivity, and brand your floating orb.
+                  Pick a neural voice, tune pitch and speed, enable auto-language detection, and brand colors, logo, and position.
                 </p>
               </article>
 
@@ -360,14 +378,17 @@ export default function LandingPage() {
                 className="vox-card stack-md"
                 style={{ backgroundColor: 'var(--color-surface)', boxShadow: 'none' }}
               >
-                <span className="icon-box icon-box--secondary">
-                  <Code2 size={20} aria-hidden="true" />
-                </span>
+                <div className="flex-between">
+                  <span className="icon-box icon-box--secondary">
+                    <Code2 size={20} aria-hidden="true" />
+                  </span>
+                  <span className="text-mono-sm primary-text">STEP 03</span>
+                </div>
                 <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
                   Paste one HTML snippet
                 </h3>
                 <p className="text-body-md muted-text">
-                  Copy your generated script tag into Webflow, Shopify, React, or WordPress and answer callers 24/7.
+                  Copy your script tag with your agent&apos;s API key into React, Next.js, Vue, WordPress, Shopify, or static HTML.
                 </p>
               </article>
             </div>
@@ -430,9 +451,7 @@ export default function LandingPage() {
               <pre className="code-block">
                 <code>{`<script
   src="https://voxly-ub2m.onrender.com/widget/v2/voice-orb.js"
-  data-agent-id="agt_aria_9f3c2a1b"
-  data-position="bottom-right"
-  data-theme="cobalt"
+  data-api-key="vx_agt_xxxxxxxxxxxxxx"
   async
 ></script>`}</code>
               </pre>
@@ -463,66 +482,262 @@ export default function LandingPage() {
               </Button>
             </div>
 
-            <div className="grid-4">
-              {VOXLY_PLANS.map((plan) => (
-                <article
-                  key={plan.id}
-                  className={`vox-card ${plan.featured ? 'vox-card--featured' : ''}`}
-                  style={{ justifyContent: 'space-between', gap: 20 }}
-                >
-                  <div className="stack-md">
-                    <div className="flex-between">
-                      <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-                        {plan.name}
-                      </h3>
-                      {plan.badge && <Badge tone="info">{plan.badge}</Badge>}
+            <div className="grid-5">
+              {VOXLY_PLANS.map((plan) => {
+                const isSelected = selectedPlanId === plan.id;
+                return (
+                  <article
+                    key={plan.id}
+                    onClick={() => setSelectedPlanId(plan.id)}
+                    className={`vox-card plan-card-interactive ${isSelected ? 'is-selected' : ''}`}
+                    style={{ justifyContent: 'space-between', gap: 20 }}
+                  >
+                    <div className="stack-md">
+                      <div className="flex-between">
+                        <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+                          {plan.name}
+                        </h3>
+                        {plan.badge && (
+                          <span className="badge plan-tier-badge" data-plan-tone={plan.badgeTone}>
+                            {plan.badge}
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="text-headline-lg tabular-nums" style={{ color: 'var(--color-on-surface)' }}>
+                        {plan.price}
+                        <span className="text-body-md muted-text">{plan.period}</span>
+                      </p>
+
+                      <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                        {plan.features.map((feat) => (
+                          <li
+                            key={feat}
+                            className="text-body-md muted-text"
+                            style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                          >
+                            <CheckCircle2
+                              size={15}
+                              className="primary-text"
+                              style={{ flexShrink: 0 }}
+                              aria-hidden="true"
+                            />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
 
-                    <p className="text-headline-lg tabular-nums" style={{ color: 'var(--color-on-surface)' }}>
-                      {plan.price}
-                      <span className="text-body-md muted-text">{plan.period}</span>
-                    </p>
+                    <Link
+                      to={`/auth?mode=signup&plan=${plan.id.toLowerCase()}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className={`btn ${isSelected ? 'btn-primary' : 'btn-secondary'} btn-full`}
+                    >
+                      {plan.ctaLabel}
+                    </Link>
+                  </article>
+                );
+              })}
 
-                    <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                      {plan.features.map((feat) => (
-                        <li
-                          key={feat}
-                          className="text-body-md muted-text"
-                          style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-                        >
-                          <CheckCircle2
-                            size={15}
-                            className="primary-text"
-                            style={{ flexShrink: 0 }}
-                            aria-hidden="true"
-                          />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
+              {/* 5th Plan: Custom Plan styled identically to fixed plan cards */}
+              <article
+                onClick={() => setSelectedPlanId('custom')}
+                className={`vox-card plan-card-interactive ${selectedPlanId === 'custom' ? 'is-selected' : ''}`}
+                style={{ justifyContent: 'space-between', gap: 20 }}
+              >
+                <div className="stack-md">
+                  <div className="flex-between">
+                    <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+                      Custom
+                    </h3>
+                    <span
+                      className="badge plan-tier-badge"
+                      data-plan-tone="violet"
+                    >
+                      Flexible
+                    </span>
                   </div>
 
-                  <Link
-                    to={`/auth?mode=signup&plan=${plan.id.toLowerCase()}`}
-                    className={`btn ${plan.featured ? 'btn-primary' : 'btn-secondary'} btn-full`}
-                  >
-                    {plan.ctaLabel}
-                  </Link>
-                </article>
-              ))}
+                  <p className="text-headline-lg tabular-nums" style={{ color: 'var(--color-on-surface)' }}>
+                    ₹199+
+                    <span className="text-body-md muted-text">/month</span>
+                  </p>
+
+                  <ul className="stack-xs" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                    {[
+                      '1 to 25 Voice Agents',
+                      'Custom AI token allowance',
+                      'Custom voice minutes',
+                      'Up to 1,000 KB files',
+                      '1 to 25 website embeds',
+                    ].map((feat) => (
+                      <li
+                        key={feat}
+                        className="text-body-md muted-text"
+                        style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                      >
+                        <CheckCircle2
+                          size={15}
+                          className="primary-text"
+                          style={{ flexShrink: 0 }}
+                          aria-hidden="true"
+                        />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Button
+                  variant={selectedPlanId === 'custom' ? 'primary' : 'secondary'}
+                  fullWidth
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedPlanId('custom');
+                    setCustomPlanOpen(true);
+                  }}
+                >
+                  Build Custom Plan
+                </Button>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        {/* Customer Reviews Section */}
+        <section id="reviews" className="landing-section landing-section--banded">
+          <div className="site-container stack-lg">
+            <div className="flex-between flex-wrap">
+              <div className="stack-xs">
+                <Badge tone="info" style={{ alignSelf: 'flex-start' }}>
+                  Customer reviews
+                </Badge>
+                <h2 className="text-headline-md" style={{ color: 'var(--color-on-surface)' }}>
+                  Trusted by modern support teams
+                </h2>
+                <p className="text-body-lg muted-text">
+                  See how businesses automate voice &amp; chat support with grounded Knowledge Base answers.
+                </p>
+              </div>
+              <span className="text-label-lg primary-text">4.7 / 5 average rating</span>
             </div>
 
-            <CustomPlanBuilder
-              ctaLabel="Continue with Custom Plan"
-              onContinue={(customCfg) => {
-                savePendingCustomPlan(customCfg);
-                if (user) {
-                  navigate('/billing?upgrade=custom');
-                } else {
-                  navigate('/auth?mode=signup&plan=custom');
-                }
-              }}
-            />
+            <div className="reviews-marquee-viewport">
+              <div className="reviews-marquee-track">
+                {(() => {
+                  const reviews = [
+                    {
+                      name: 'Arun Kumar',
+                      avatar: '/avatars/arun.jpg',
+                      rating: 5,
+                      quote:
+                        'Voxly has made customer support much easier. The AI voice agent answers customer questions quickly and professionally.',
+                    },
+                    {
+                      name: 'Rahul S',
+                      avatar: '/avatars/rahul.jpg',
+                      rating: 5,
+                      quote:
+                        'Easy to set up and integrate into our website. The voice interaction feels smooth and saves our team valuable time.',
+                    },
+                    {
+                      name: 'Karthik Raj',
+                      avatar: '/avatars/karthik.jpg',
+                      rating: 4,
+                      quote:
+                        'A useful platform for automating customer queries. The knowledge base feature is especially helpful.',
+                    },
+                    {
+                      name: 'Vignesh M',
+                      avatar: '/avatars/vignesh.jpg',
+                      rating: 5,
+                      quote:
+                        'Excellent concept and user-friendly dashboard. Managing voice agents is simple and efficient.',
+                    },
+                    {
+                      name: 'Priya R',
+                      avatar: '/avatars/priya.jpg',
+                      rating: 5,
+                      quote:
+                        'Voxly provides a convenient way for customers to get answers without waiting for a support representative.',
+                    },
+                    {
+                      name: 'Divya S',
+                      avatar: '/avatars/divya.jpg',
+                      rating: 4,
+                      quote:
+                        'I like the voice AI experience and customization options. It makes our website feel more interactive.',
+                    },
+                    {
+                      name: 'Ananya K',
+                      avatar: '/avatars/ananya.jpg',
+                      rating: 5,
+                      quote:
+                        'A promising AI customer support solution. Setting up an agent using our business information is very convenient.',
+                    },
+                  ];
+                  return [...reviews, ...reviews].map((rev, idx) => (
+                    <article
+                      key={`${rev.name}-${idx}`}
+                      className="vox-card stack-md"
+                      style={{
+                        width: 340,
+                        minWidth: 340,
+                        flexShrink: 0,
+                        backgroundColor: 'var(--color-surface)',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                          <img
+                            src={rev.avatar}
+                            alt={rev.name}
+                            style={{
+                              width: 44,
+                              height: 44,
+                              borderRadius: '50%',
+                              objectFit: 'cover',
+                              objectPosition: 'center top',
+                              border: '2px solid var(--color-primary)',
+                              flexShrink: 0,
+                            }}
+                          />
+                          <div className="stack-xs" style={{ minWidth: 0 }}>
+                            <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
+                              {rev.name}
+                            </span>
+                            <div
+                              style={{ display: 'flex', alignItems: 'center', gap: 3 }}
+                              aria-label={`${rev.rating} out of 5 stars`}
+                            >
+                              {Array.from({ length: 5 }).map((_, i) => (
+                                <Star
+                                  key={i}
+                                  size={14}
+                                  fill={i < rev.rating ? '#f59e0b' : 'transparent'}
+                                  stroke={i < rev.rating ? '#f59e0b' : 'var(--color-outline)'}
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-mono-sm primary-text tabular-nums">{rev.rating}/5</span>
+                      </div>
+
+                      <p className="text-body-md" style={{ color: 'var(--color-on-surface)', lineHeight: 1.6 }}>
+                        &ldquo;{rev.quote}&rdquo;
+                      </p>
+                    </article>
+                  ));
+                })()}
+              </div>
+            </div>
+
+            <p className="text-body-sm muted-text" style={{ fontSize: 11.5, textAlign: 'center', opacity: 0.85 }}>
+              AI-generated sample data (not real customer reviews).
+            </p>
           </div>
         </section>
       </main>
@@ -532,66 +747,137 @@ export default function LandingPage() {
         style={{
           backgroundColor: 'var(--color-surface-container-lowest)',
           borderTop: '1px solid var(--color-outline-subtle)',
-          padding: '28px 0',
+          padding: '44px 0 28px',
         }}
       >
-        <div className="site-container flex-between flex-wrap">
-          <span className="text-body-sm muted-text">
-            © 2026 Voxly Inc. Voice-first AI customer support.
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-            <button
-              type="button"
-              className="text-body-sm muted-text"
-              style={{ background: 'none', border: 'none', padding: 0 }}
-              onClick={() =>
-                setInfoModal({
-                  title: 'Privacy & Data Retention',
-                  body: 'Voxly enforces strict tenant isolation across Knowledge Base PDFs, embeddings, and conversation metadata. Audio and transcripts are never retained unless explicitly enabled by workspace administrators.',
-                })
-              }
-            >
-              Privacy
-            </button>
-            <button
-              type="button"
-              className="text-body-sm muted-text"
-              style={{ background: 'none', border: 'none', padding: 0 }}
-              onClick={() =>
-                setInfoModal({
-                  title: 'Terms of Service',
-                  body: 'Business owners retain full ownership of uploaded PDF documentation. Public Embed Widgets expose only approved greeting and styling configuration, keeping API keys strictly server-side.',
-                })
-              }
-            >
-              Terms
-            </button>
-            <button
-              type="button"
-              className="text-body-sm muted-text"
-              style={{ background: 'none', border: 'none', padding: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              onClick={() =>
-                setInfoModal({
-                  title: 'System Status — All Operational',
-                  body: 'Voice API (99.98% uptime), RAG-v3 Indexing Pipeline (Operational), Neural TTS Cluster (390ms avg latency), Embed Widget CDN (Operational).',
-                })
-              }
-            >
-              <span
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '9999px',
-                  backgroundColor: 'var(--color-success)',
-                  display: 'inline-block',
-                }}
-                aria-hidden="true"
-              />
-              <span>System status</span>
-            </button>
+        <div className="site-container stack-lg">
+          <div className="grid-4" style={{ gap: 'var(--gutter-lg)' }}>
+            <div className="stack-sm">
+              <VoxlyLogo />
+              <p className="text-body-sm muted-text" style={{ maxWidth: '30ch' }}>
+                Voice-first AI customer support grounded in your business Knowledge Base and deployable anywhere in one line.
+              </p>
+            </div>
+
+            <div className="stack-xs">
+              <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
+                Product
+              </span>
+              <a href="#workflow" className="text-body-sm muted-text">How it works</a>
+              <a href="#features" className="text-body-sm muted-text">Voice engine</a>
+              <a href="#pricing" className="text-body-sm muted-text">Pricing</a>
+              <a href="#reviews" className="text-body-sm muted-text">Customer reviews</a>
+            </div>
+
+            <div className="stack-xs">
+              <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
+                Platform
+              </span>
+              <Link to="/auth?mode=signup" className="text-body-sm muted-text">Create workspace</Link>
+              <Link to="/auth?mode=signin" className="text-body-sm muted-text">Sign in</Link>
+              <Link to="/voice-studio" className="text-body-sm muted-text">AI Voice Studio</Link>
+              <Link to="/embed" className="text-body-sm muted-text">Embed &amp; install</Link>
+            </div>
+
+            <div className="stack-xs" style={{ alignItems: 'flex-start' }}>
+              <span className="text-label-lg" style={{ color: 'var(--color-on-surface)' }}>
+                Trust &amp; Support
+              </span>
+              <button
+                type="button"
+                className="text-body-sm muted-text"
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                onClick={() => setContactOpen(true)}
+              >
+                Contact Enterprise Sales
+              </button>
+              <button
+                type="button"
+                className="text-body-sm muted-text"
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                onClick={() =>
+                  setInfoModal({
+                    title: 'Privacy & Data Retention',
+                    body: 'Voxly enforces strict tenant isolation across Knowledge Base PDFs, embeddings, and conversation metadata. Audio and transcripts are never retained unless explicitly enabled by workspace administrators.',
+                  })
+                }
+              >
+                Privacy Policy
+              </button>
+              <button
+                type="button"
+                className="text-body-sm muted-text"
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                onClick={() =>
+                  setInfoModal({
+                    title: 'Terms of Service',
+                    body: 'Business owners retain full ownership of uploaded PDF documentation. Public Embed Widgets expose only approved greeting and styling configuration, keeping API keys strictly server-side.',
+                  })
+                }
+              >
+                Terms of Service
+              </button>
+              <button
+                type="button"
+                className="text-body-sm muted-text"
+                style={{ background: 'none', border: 'none', padding: 0, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+                onClick={() =>
+                  setInfoModal({
+                    title: 'System Status — All Operational',
+                    body: 'Voice API (99.98% uptime), RAG-v3 Indexing Pipeline (Operational), Neural TTS Cluster (390ms avg latency), Embed Widget CDN (Operational).',
+                  })
+                }
+              >
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '9999px',
+                    backgroundColor: 'var(--color-success)',
+                    display: 'inline-block',
+                  }}
+                  aria-hidden="true"
+                />
+                <span>All systems operational</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="flex-between flex-wrap"
+            style={{ paddingTop: 16, borderTop: '1px solid var(--color-outline-faint)' }}
+          >
+            <span className="text-body-sm muted-text">
+              © 2026 Voxly Inc. All rights reserved.
+            </span>
+            <span className="text-body-sm muted-text">
+              v.0.07
+            </span>
           </div>
         </div>
       </footer>
+
+      {/* Custom Plan Builder Modal */}
+      <Modal
+        open={customPlanOpen}
+        onClose={() => setCustomPlanOpen(false)}
+        title="Custom Plan – Build Your Own Plan"
+        subtitle="Configure your exact resources and continue to workspace setup or Razorpay checkout."
+        maxWidth={880}
+      >
+        <CustomPlanBuilder
+          ctaLabel="Continue with Custom Plan"
+          onContinue={(customCfg) => {
+            savePendingCustomPlan(customCfg);
+            setCustomPlanOpen(false);
+            if (user) {
+              navigate('/billing?upgrade=custom');
+            } else {
+              navigate('/auth?mode=signup&plan=custom');
+            }
+          }}
+        />
+      </Modal>
 
       {/* Contact Sales Modal */}
       <Modal

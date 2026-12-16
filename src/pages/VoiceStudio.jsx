@@ -94,6 +94,7 @@ export default function VoiceStudio() {
     autoDetectLanguage: activeAgent?.autoDetectLanguage !== false,
     turnTakingPauseMs: activeAgent?.turnTakingPauseMs || 450,
     greeting: activeAgent?.greeting || '',
+    aiBehavior: activeAgent?.aiBehavior || '',
     buttonLabel: activeAgent?.buttonLabel || 'Talk to Support',
     screenPosition: activeAgent?.screenPosition || 'bottom-right',
     theme: activeAgent?.theme || 'cobalt',
@@ -120,6 +121,7 @@ export default function VoiceStudio() {
       autoDetectLanguage: activeAgent.autoDetectLanguage !== false,
       turnTakingPauseMs: activeAgent.turnTakingPauseMs,
       greeting: activeAgent.greeting,
+      aiBehavior: activeAgent.aiBehavior || '',
       buttonLabel: activeAgent.buttonLabel,
       screenPosition: activeAgent.screenPosition,
       theme: activeAgent.theme || 'cobalt',
@@ -182,6 +184,7 @@ export default function VoiceStudio() {
           autoDetectLanguage: Boolean(draft.autoDetectLanguage),
           turnTakingPauseMs: Number(draft.turnTakingPauseMs),
           greeting: draft.greeting.trim(),
+          aiBehavior: draft.aiBehavior.trim(),
           buttonLabel: draft.buttonLabel.trim() || 'Talk to Support',
           screenPosition: draft.screenPosition,
           theme: draft.theme,
@@ -487,7 +490,21 @@ export default function VoiceStudio() {
                 onChange={(next) => setDraft((p) => ({ ...p, autoDetectLanguage: next }))}
               />
 
-              {/* Spoken Opening Greeting */}
+              {/* AI Behavior & Spoken Opening Greeting */}
+              <div className="field-group">
+                <label htmlFor="behavior-input" className="field-label">
+                  AI behavior &amp; speaking style prompt
+                </label>
+                <textarea
+                  id="behavior-input"
+                  rows={2}
+                  className="field-textarea"
+                  placeholder="e.g. Speak in friendly Chennai Tamil slang, keep replies short and energetic."
+                  value={draft.aiBehavior}
+                  onChange={(e) => setDraft((p) => ({ ...p, aiBehavior: e.target.value }))}
+                />
+              </div>
+
               <div className="field-group">
                 <label htmlFor="greeting-input" className="field-label">
                   Spoken opening greeting

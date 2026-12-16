@@ -13,6 +13,7 @@ export default function Billing() {
 
   const { workspace, agents, upgradePlan, showToast } = useVoxly();
   const [upgradingPlanId, setUpgradingPlanId] = useState(null);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
 
   const usedMinutes = Number(workspace.usedVoiceMinutes || 0);
   const maxMinutes = Math.max(1, Number(workspace.maxVoiceMinutes || 10));
@@ -146,10 +147,13 @@ export default function Billing() {
             const isRequested = requestedUpgrade === plan.name.toLowerCase() && !isCurrent;
             const isBusy = upgradingPlanId === plan.id;
 
+            const isSelected = selectedPlanId === plan.id;
+
             return (
               <article
                 key={plan.id}
-                className={`vox-card ${plan.featured || isRequested ? 'vox-card--featured' : ''}`}
+                onClick={() => setSelectedPlanId(plan.id)}
+                className={`vox-card plan-card-interactive ${isSelected ? 'is-selected' : ''}`}
                 style={{
                   justifyContent: 'space-between',
                   gap: 20,
@@ -165,10 +169,15 @@ export default function Billing() {
                     <h3 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
                       {plan.name}
                     </h3>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      {plan.badge && <Badge tone="info">{plan.badge}</Badge>}
-                      {isCurrent && <Badge tone="success">Current</Badge>}
-                    </div>
+                    {isCurrent ? (
+                      <Badge tone="success">Current</Badge>
+                    ) : (
+                      plan.badge && (
+                        <span className="badge plan-tier-badge" data-plan-tone={plan.badgeTone}>
+                          {plan.badge}
+                        </span>
+                      )
+                    )}
                   </div>
 
                   <p className="text-headline-lg tabular-nums" style={{ color: 'var(--color-on-surface)' }}>
@@ -196,10 +205,14 @@ export default function Billing() {
                 </div>
 
                 <Button
-                  variant={isCurrent ? 'secondary' : plan.featured || isRequested ? 'primary' : 'secondary'}
+                  variant={isCurrent ? 'secondary' : isSelected ? 'primary' : 'secondary'}
                   fullWidth
                   disabled={isCurrent || Boolean(upgradingPlanId)}
-                  onClick={() => handleSelectPlan(plan)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedPlanId(plan.id);
+                    handleSelectPlan(plan);
+                  }}
                 >
                   {!isCurrent && plan.id !== 'Free' && <CreditCard size={15} aria-hidden="true" />}
                   <span>

@@ -7,7 +7,8 @@ export const VOXLY_PLANS = [
     name: 'Free',
     price: '₹0',
     period: '/month',
-    badge: '',
+    badge: 'Free Tier',
+    badgeTone: 'slate',
     featured: false,
     ctaLabel: 'Start Free',
     features: [
@@ -22,7 +23,8 @@ export const VOXLY_PLANS = [
     name: 'Starter',
     price: '₹499',
     period: '/month',
-    badge: '',
+    badge: 'Essential',
+    badgeTone: 'teal',
     featured: false,
     ctaLabel: 'Upgrade to Starter',
     features: [
@@ -38,6 +40,7 @@ export const VOXLY_PLANS = [
     price: '₹1,499',
     period: '/month',
     badge: 'Popular',
+    badgeTone: 'cobalt',
     featured: true,
     ctaLabel: 'Upgrade to Growth',
     features: [
@@ -52,7 +55,8 @@ export const VOXLY_PLANS = [
     name: 'Business',
     price: '₹2,999',
     period: '/month',
-    badge: '',
+    badge: 'Best Value',
+    badgeTone: 'amber',
     featured: false,
     ctaLabel: 'Upgrade to Business',
     features: [

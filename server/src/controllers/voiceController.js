@@ -5,7 +5,7 @@ import { assertWidgetOriginAllowed, resolvePublicAgent } from '../services/widge
 import { AppError } from '../utils/errors.js';
 
 export async function transcribePublicVoice(req, res) {
-  const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId);
+  const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId, req);
   assertWidgetOriginAllowed(req, business, agent);
 
   if (agent.status !== 'Live') {
@@ -29,7 +29,7 @@ export async function transcribePublicVoice(req, res) {
 }
 
 export async function answerPublicVoice(req, res) {
-  const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId);
+  const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId, req);
   assertWidgetOriginAllowed(req, business, agent);
 
   if (agent.status !== 'Live' || agent.websiteWidget === false) {
@@ -70,7 +70,7 @@ export async function answerPublicVoice(req, res) {
 }
 
 export async function synthesizePublicVoice(req, res) {
-  const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId);
+  const { agent, business } = await resolvePublicAgent(req.params.publicWidgetId, req);
   assertWidgetOriginAllowed(req, business);
 
   const text = String(req.body?.text || '').trim();

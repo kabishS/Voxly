@@ -5,6 +5,7 @@ import {
   sanitizeUser,
   verifySessionToken,
 } from '../services/authService.js';
+import { assertBusinessActive } from '../services/superAdminService.js';
 import { AppError } from '../utils/errors.js';
 
 async function resolveAuthContext(req) {
@@ -31,6 +32,11 @@ async function resolveAuthContext(req) {
     );
     if (!business) {
       return { error: new AppError(401, 'Workspace no longer exists.', 'UNAUTHORIZED') };
+    }
+    try {
+      await assertBusinessActive(business);
+    } catch (err) {
+      return { error: new AppError(err.statusCode || 403, err.message, err.code || 'FORBIDDEN') };
     }
 
     return { user: sanitizeUser(user), business };

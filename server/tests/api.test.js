@@ -246,6 +246,17 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   assert.ok(scriptText.includes('voxly-voice-widget-host'));
   assert.doesNotThrow(() => new Function(scriptText));
 
+  // Single data-api-key lookup without explicit agentId
+  const byKeyWidget = await fetch(`${baseUrl}/api/public/widget/by-key`, {
+    headers: {
+      Origin: 'https://support.northstar.io',
+      'x-agent-key': agentA.agentApiKey,
+    },
+  });
+  assert.equal(byKeyWidget.status, 200);
+  const byKeyData = await byKeyWidget.json();
+  assert.equal(byKeyData.widget.agentId, agentA.id);
+
   // 7b. Multi-source Knowledge Base ingestion (CSV, Excel, Text feed, URL safety)
   const csvForm = new FormData();
   csvForm.append(
@@ -694,4 +705,80 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   const saSearchData = await saSearchRes.json();
   assert.ok(saSearchData.businesses.length >= 1);
   assert.equal(saSearchData.businesses[0].businessId, targetBiz.businessId);
+
+  // 16. Super Admin Scheduled System Update (IST)
+  const istFuture = new Date(Date.now() + 5.5 * 60 * 60 * 1000 + 10 * 60 * 1000)
+    .toISOString()
+    .slice(0, 16);
+  const startUpdateRes = await fetch(`${baseUrl}/api/super-admin/system-update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+    body: JSON.stringify({ title: 'Deploying v0.07', endTimeIst: istFuture }),
+  });
+  assert.equal(startUpdateRes.status, 200);
+
+  const pubUpdateRes = await fetch(`${baseUrl}/api/public/system-update`);
+  assert.equal(pubUpdateRes.status, 200);
+  const pubUpdate = await pubUpdateRes.json();
+  assert.equal(pubUpdate.active, true);
+  assert.equal(pubUpdate.title, 'Deploying v0.07');
+  assert.ok(pubUpdate.endsAtIst.includes('IST'));
+
+  const stopUpdateRes = await fetch(`${baseUrl}/api/super-admin/system-update`, {
+    method: 'DELETE',
+    headers: { Cookie: saCookie },
+  });
+  assert.equal(stopUpdateRes.status, 200);
+  const stopped = await stopUpdateRes.json();
+  assert.equal(stopped.active, false);
+
+  // 17. Super Admin Temporary Block, Suspend, Activate, and Delete Account
+  const tempBlockRes = await fetch(
+    `${baseUrl}/api/super-admin/businesses/${targetBiz.businessId}/status`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({ action: 'temp_block', duration: 'day' }),
+    }
+  );
+  assert.equal(tempBlockRes.status, 200);
+
+  const blockedBizCall = await fetch(`${baseUrl}/api/business`, {
+    headers: { Cookie: googleSessionCookie },
+  });
+  assert.equal(blockedBizCall.status, 403);
+
+  const suspendRes = await fetch(
+    `${baseUrl}/api/super-admin/businesses/${targetBiz.businessId}/status`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({ action: 'suspend' }),
+    }
+  );
+  assert.equal(suspendRes.status, 200);
+
+  const activateRes = await fetch(
+    `${baseUrl}/api/super-admin/businesses/${targetBiz.businessId}/status`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: saCookie },
+      body: JSON.stringify({ action: 'activate' }),
+    }
+  );
+  assert.equal(activateRes.status, 200);
+
+  const restoredBizCall = await fetch(`${baseUrl}/api/business`, {
+    headers: { Cookie: googleSessionCookie },
+  });
+  assert.equal(restoredBizCall.status, 200);
+
+  const deleteBizRes = await fetch(
+    `${baseUrl}/api/super-admin/businesses/${targetBiz.businessId}`,
+    {
+      method: 'DELETE',
+      headers: { Cookie: saCookie },
+    }
+  );
+  assert.equal(deleteBizRes.status, 200);
 });

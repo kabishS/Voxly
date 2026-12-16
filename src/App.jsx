@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { VoxlyProvider } from './context/VoxlyContext';
+import { SystemUpdateScreen } from './components/SystemUpdateScreen';
 import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 import Dashboard from './pages/Dashboard';
@@ -15,6 +16,7 @@ import Settings from './pages/Settings';
 export default function App() {
   return (
     <VoxlyProvider>
+      <SystemUpdateScreen />
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />

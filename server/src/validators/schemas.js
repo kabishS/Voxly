@@ -215,6 +215,7 @@ export function validateAgentCreate(body = {}) {
     language: String(body.language || 'English (US)').trim().slice(0, 48),
     status,
     description,
+    aiBehavior: String(body.aiBehavior || '').trim().slice(0, 1000),
     greeting: String(body.greeting || '').trim().slice(0, 500),
     speakingSpeed,
     voicePitch: clampNumber(body.voicePitch ?? voice.pitch ?? 1.0, 0.75, 1.35, 1.0),
@@ -288,6 +289,10 @@ export function validateAgentPatch(body = {}) {
       throw new AppError(400, 'Spoken opening greeting cannot be empty.', 'VALIDATION_ERROR');
     }
     patch.greeting = greeting;
+  }
+
+  if (body.aiBehavior !== undefined) {
+    patch.aiBehavior = String(body.aiBehavior).trim().slice(0, 1000);
   }
 
   if (body.speakingSpeed !== undefined) {

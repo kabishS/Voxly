@@ -14,6 +14,7 @@ const COLLECTIONS = [
   'pricingRates',
   'inquiries',
   'passwordResets',
+  'systemSettings',
 ];
 
 class SupabaseStore {
@@ -63,26 +64,49 @@ class SupabaseStore {
   async _supabaseRequest(pathname, { method = 'GET', headers = {}, body, rawResponse = false } = {}) {
     this._assertConfigured();
     const url = `${env.supabaseUrl}${pathname}`;
-    const res = await fetch(url, {
-      method,
-      headers: {
-        apikey: env.supabaseKey,
-        Authorization: `Bearer ${env.supabaseKey}`,
-        ...headers,
-      },
-      body,
-    });
+    let lastErr;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: {
+            apikey: env.supabaseKey,
+            Authorization: `Bearer ${env.supabaseKey}`,
+            ...headers,
+          },
+          body,
+          signal: controller.signal,
+        });
 
-    if (rawResponse) return res;
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`Supabase ${method} ${pathname} failed (${res.status}): ${text.slice(0, 220)}`);
+        if (rawResponse) return res;
+        if (!res.ok) {
+          const text = await res.text().catch(() => '');
+          throw new Error(`Supabase ${method} ${pathname} failed (${res.status}): ${text.slice(0, 220)}`);
+        }
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          return res.json();
+        }
+        return null;
+      } catch (err) {
+        lastErr = err;
+        const msg = String(err?.message || '');
+        const isTransient =
+          err?.name === 'AbortError' ||
+          msg.includes('fetch failed') ||
+          msg.includes('ECONNRESET') ||
+          msg.includes('ETIMEDOUT');
+        if (!isTransient || attempt === 2) {
+          throw err;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+      } finally {
+        clearTimeout(timer);
+      }
     }
-    const contentType = res.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return res.json();
-    }
-    return null;
+    throw lastErr;
   }
 
   async _supabaseUpsert(collection, records) {

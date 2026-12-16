@@ -242,8 +242,16 @@ export function CustomPlanBuilder({
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <Badge tone="info">Pay as you scale</Badge>
-          {isCurrentPlan && <Badge tone="success">Current</Badge>}
+          {isCurrentPlan ? (
+            <Badge tone="success">Current</Badge>
+          ) : (
+            <span
+              className="badge plan-tier-badge"
+              data-plan-tone="violet"
+            >
+              Pay as you scale
+            </span>
+          )}
         </div>
       </header>
 

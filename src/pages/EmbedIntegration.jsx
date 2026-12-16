@@ -26,10 +26,7 @@ export default function EmbedIntegration() {
 
   const embedSnippet = `<script
   src="${widgetScriptUrl}"
-  data-agent-id="${agent?.id || 'YOUR_AGENT_ID'}"
   data-api-key="vx_agt_xxxxxxxxxxxxxx"
-  data-position="${agent?.screenPosition || 'bottom-right'}"
-  data-theme="${agent?.theme || 'cobalt'}"
   async
 ></script>`;
 
@@ -116,10 +113,7 @@ export default function RootLayout({ children }) {
         {children}
         <Script
           src="${widgetScriptUrl}"
-          data-agent-id="${agent?.id || 'agt_aria_9f3c2a1b'}"
           data-api-key="vx_agt_xxxxxxxxxxxxxx"
-          data-position="${agent?.screenPosition || 'bottom-right'}"
-          data-theme="${agent?.theme || 'cobalt'}"
           strategy="afterInteractive"
         />
       </body>
@@ -185,7 +179,7 @@ ${embedSnippet}`,
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <KeyRound size={15} className="primary-text" aria-hidden="true" />
             <span className="text-body-sm muted-text">
-              Replace <code className="text-mono-sm">vx_agt_xxxxxxxxxxxxxx</code> with this agent&apos;s API key from Settings.
+              get the api in setting page
             </span>
           </div>
           <Link to="/settings" className="text-label-md primary-text">

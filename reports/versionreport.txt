@@ -1,8 +1,10 @@
 Voxly Version Report
-Current Version: v0.06 | Previous Version: v0.05
+Current Version: v0.07 | Previous Version: v0.06
 Update Rule: Increase the version by 0.01 for every successful GitHub push (v0.01, v0.02, v0.03...).
-Changes in This Version: Added standalone Voxly Super Admin portal (`admin/`) with isolated Super Admin authentication, RBAC protection, live Registered Businesses table (Serial Number, Business Name, Email ID, Active Subscription Plan, Total AI Tokens Used, Number of AI Agents Created), search, and Render `/super-admin/` deployment support.
+Changes in This Version: Upgraded Dark Mode & UI animations, clicked-plan highlight effect, AI behavior prompt, single data-api-key embed script, Super Admin side navigation bar, IST scheduled update screen, Super Admin account controls (delete/suspend/temp block), unique pill plan badges, and seamless RTL customer reviews marquee.
 New Additions / Fixes:
-- Added Super Admin auth & RBAC backend (`/api/super-admin/*`, `server/src/services/superAdminService.js`, `server/src/middleware/superAdminAuth.js`) reading live Supabase data and blocking ordinary business accounts with 403
-- Built standalone Super Admin frontend in `admin/` with blue-and-white design, search, auto-refresh, and `/super-admin/` Render mount in `server/src/app.js`
-- Moved `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` strictly to environment variables (no hardcoded credentials in `server/src/config/env.js`)
+- Upgraded `[data-theme='dark']` Midnight Cobalt palette, `.vox-card` animations, and clicked-only `.plan-card-interactive.is-selected` highlight (`src/styles/global.css`, `src/styles/components.css`, `src/pages/LandingPage.jsx`, `src/pages/Billing.jsx`)
+- Replaced "Spoken opening greeting (optional)" on agent creation with AI Behavior & speaking style prompt (`aiBehavior`) in `VoiceAgents.jsx`, `VoiceStudio.jsx`, `schemas.js`, and `ragService.js`
+- Added single `data-api-key` embed script resolution (`/api/public/widget/by-key`) in `widgetService.js` and `EmbedIntegration.jsx`
+- Added Super Admin side navigation (`Businesses`, `Update`, `Settings`), Dark Mode, live Server IST clock, IST Update Loading screen (`SystemUpdateScreen.jsx`), and business account controls (Temporary Block `1 Day`/`1 Week`/`1 Month`/`1 Year`/`Custom IST`, Suspend, Activate, Delete)
+- Added unique color pill badges on all 5 plans, 7 AI-portrait customer reviews in a seamless gapless RTL marquee, and `v.0.07` footer label

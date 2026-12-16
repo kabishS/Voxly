@@ -40,7 +40,7 @@ export default function VoiceAgents() {
     language: 'English (US)',
     domain: workspace.allowedDomains[0] || '',
     description: '',
-    greeting: '',
+    aiBehavior: '',
     publishNow: false,
   });
   const [formError, setFormError] = useState('');
@@ -86,7 +86,7 @@ export default function VoiceAgents() {
         language: 'English (US)',
         domain: workspace.allowedDomains[0] || '',
         description: '',
-        greeting: '',
+        aiBehavior: '',
         publishNow: false,
       });
     } catch (err) {
@@ -391,16 +391,16 @@ export default function VoiceAgents() {
           </div>
 
           <div className="field-group">
-            <label htmlFor="new-agent-greeting" className="field-label">
-              Spoken opening greeting (optional)
+            <label htmlFor="new-agent-behavior" className="field-label">
+              AI behavior &amp; speaking style (optional)
             </label>
-            <input
-              id="new-agent-greeting"
-              type="text"
-              className="field-input"
-              placeholder="Hi! Ask me anything about pricing, delivery, or setup."
-              value={form.greeting}
-              onChange={(e) => setForm((p) => ({ ...p, greeting: e.target.value }))}
+            <textarea
+              id="new-agent-behavior"
+              rows={2}
+              className="field-textarea"
+              placeholder="e.g. Speak in friendly Chennai Tamil slang, keep answers short and energetic."
+              value={form.aiBehavior}
+              onChange={(e) => setForm((p) => ({ ...p, aiBehavior: e.target.value }))}
             />
           </div>
 

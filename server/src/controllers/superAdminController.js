@@ -1,9 +1,14 @@
 import { env } from '../config/env.js';
 import {
   clearSuperAdminCookie,
+  deleteBusinessAccount,
+  getSystemUpdateStatus,
   listRegisteredBusinesses,
   setSuperAdminCookie,
   signSuperAdminToken,
+  startSystemUpdate,
+  stopSystemUpdate,
+  updateBusinessAccountStatus,
   verifySuperAdminCredentials,
 } from '../services/superAdminService.js';
 import { AppError } from '../utils/errors.js';
@@ -51,4 +56,51 @@ export async function getRegisteredBusinesses(req, res) {
     totalCount: businesses.length,
     updatedAt: new Date().toISOString(),
   });
+}
+
+export async function getAdminSystemUpdate(_req, res) {
+  const status = await getSystemUpdateStatus();
+  res.status(200).json(status);
+}
+
+export async function triggerSystemUpdate(req, res) {
+  try {
+    const status = await startSystemUpdate({
+      title: req.body?.title,
+      endTimeIst: req.body?.endTimeIst,
+      adminEmail: req.superAdmin?.email,
+    });
+    res.status(200).json(status);
+  } catch (err) {
+    throw new AppError(400, err.message || 'Invalid update schedule.', 'VALIDATION_ERROR');
+  }
+}
+
+export async function cancelSystemUpdate(_req, res) {
+  const status = await stopSystemUpdate();
+  res.status(200).json(status);
+}
+
+export async function changeBusinessStatus(req, res) {
+  try {
+    const updated = await updateBusinessAccountStatus({
+      businessId: req.params.businessId,
+      action: req.body?.action,
+      duration: req.body?.duration,
+      customEndTimeIst: req.body?.customEndTimeIst,
+    });
+    res.status(200).json({ business: updated });
+  } catch (err) {
+    const status = err.message?.includes('not found') ? 404 : 400;
+    throw new AppError(status, err.message || 'Failed to update business status.', 'VALIDATION_ERROR');
+  }
+}
+
+export async function removeBusinessAccount(req, res) {
+  try {
+    const result = await deleteBusinessAccount(req.params.businessId);
+    res.status(200).json(result);
+  } catch (err) {
+    throw new AppError(404, err.message || 'Business not found.', 'NOT_FOUND');
+  }
 }

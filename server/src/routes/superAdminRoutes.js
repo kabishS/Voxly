@@ -15,5 +15,30 @@ router.get(
   requireSuperAdmin,
   asyncHandler(superAdminController.getRegisteredBusinesses)
 );
+router.post(
+  '/businesses/:businessId/status',
+  requireSuperAdmin,
+  asyncHandler(superAdminController.changeBusinessStatus)
+);
+router.delete(
+  '/businesses/:businessId',
+  requireSuperAdmin,
+  asyncHandler(superAdminController.removeBusinessAccount)
+);
+router.get(
+  '/system-update',
+  requireSuperAdmin,
+  asyncHandler(superAdminController.getAdminSystemUpdate)
+);
+router.post(
+  '/system-update',
+  requireSuperAdmin,
+  asyncHandler(superAdminController.triggerSystemUpdate)
+);
+router.delete(
+  '/system-update',
+  requireSuperAdmin,
+  asyncHandler(superAdminController.cancelSystemUpdate)
+);
 
 export default router;

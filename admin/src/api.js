@@ -57,4 +57,20 @@ export const superAdminApi = {
     const qs = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
     return request(`/api/super-admin/businesses${qs}`);
   },
+  updateBusinessStatus: (businessId, payload) =>
+    request(`/api/super-admin/businesses/${encodeURIComponent(businessId)}/status`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteBusiness: (businessId) =>
+    request(`/api/super-admin/businesses/${encodeURIComponent(businessId)}`, {
+      method: 'DELETE',
+    }),
+  getSystemUpdate: () => request('/api/super-admin/system-update'),
+  startSystemUpdate: (payload) =>
+    request('/api/super-admin/system-update', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  stopSystemUpdate: () => request('/api/super-admin/system-update', { method: 'DELETE' }),
 };

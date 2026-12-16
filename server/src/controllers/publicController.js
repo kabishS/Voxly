@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
+import { getSystemUpdateStatus } from '../services/superAdminService.js';
 import { localStore } from '../storage/localStore.js';
 import { AppError } from '../utils/errors.js';
 import { assertValidEmail } from '../validators/schemas.js';
@@ -45,4 +46,9 @@ export async function submitEnterpriseContact(req, res) {
     inquiryId: inquiry.inquiryId,
     message: 'Enterprise inquiry submitted — our solutions team will reach out shortly.',
   });
+}
+
+export async function getPublicSystemUpdate(_req, res) {
+  const status = await getSystemUpdateStatus();
+  res.status(200).json(status);
 }
