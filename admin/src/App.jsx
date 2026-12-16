@@ -16,7 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { API_BASE_URL, getStoredToken, setStoredToken, superAdminApi } from './api';
+import { getStoredToken, setStoredToken, superAdminApi } from './api';
 
 export default function App() {
   const [admin, setAdmin] = useState(null);
@@ -700,11 +700,12 @@ export default function App() {
                 </button>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                 <button type="button" className="btn btn-secondary" onClick={handleLogout}>
                   <LogOut size={15} aria-hidden="true" />
                   <span>Sign out</span>
                 </button>
+                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.07</span>
               </div>
             </section>
           )}
