@@ -705,7 +705,7 @@ export default function App() {
                   <LogOut size={15} aria-hidden="true" />
                   <span>Sign out</span>
                 </button>
-                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.07</span>
+                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.08</span>
               </div>
             </section>
           )}

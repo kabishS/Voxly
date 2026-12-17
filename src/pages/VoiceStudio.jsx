@@ -27,12 +27,30 @@ const DEFAULT_CUSTOMIZATION = {
   widgetIcon: 'orb',
 };
 
+function MaleEmojiIcon({ size = 16 }) {
+  return (
+    <span aria-hidden="true" style={{ fontSize: size, lineHeight: 1, display: 'inline-block' }}>
+      👨
+    </span>
+  );
+}
+
+function FemaleEmojiIcon({ size = 16 }) {
+  return (
+    <span aria-hidden="true" style={{ fontSize: size, lineHeight: 1, display: 'inline-block' }}>
+      👩
+    </span>
+  );
+}
+
 const WIDGET_ICON_OPTIONS = [
   { id: 'orb', label: 'Voice Orb', Icon: AudioLines },
   { id: 'mic', label: 'Microphone', Icon: Mic },
   { id: 'headphones', label: 'Headset', Icon: Headphones },
   { id: 'sparkles', label: 'Sparkles', Icon: Sparkles },
   { id: 'message', label: 'Chat', Icon: MessageSquare },
+  { id: 'male', label: 'Male', Icon: MaleEmojiIcon },
+  { id: 'female', label: 'Woman', Icon: FemaleEmojiIcon },
 ];
 
 function ColorField({ id, label, value, onChange }) {
@@ -88,6 +106,7 @@ export default function VoiceStudio() {
 
   const [studioTab, setStudioTab] = useState('persona');
   const [draft, setDraft] = useState({
+    name: activeAgent?.name || '',
     voiceId: activeAgent?.voiceId || 'claire',
     speakingSpeed: activeAgent?.speakingSpeed || 1.05,
     voicePitch: activeAgent?.voicePitch ?? 1.0,
@@ -115,6 +134,7 @@ export default function VoiceStudio() {
   useEffect(() => {
     if (!activeAgent) return;
     setDraft({
+      name: activeAgent.name || '',
       voiceId: activeAgent.voiceId,
       speakingSpeed: activeAgent.speakingSpeed,
       voicePitch: activeAgent.voicePitch ?? 1.0,
@@ -146,7 +166,7 @@ export default function VoiceStudio() {
       return;
     }
     if (file.size > 200 * 1024) {
-      showToast('Logo image must be under 200 KB (or paste an HTTPS image URL).', 'error');
+      showToast('Logo image must be under 200 KB.', 'error');
       return;
     }
     const reader = new FileReader();
@@ -170,14 +190,21 @@ export default function VoiceStudio() {
 
   const handleSave = async () => {
     if (!activeAgent) return;
+    if (draft.name.trim().length < 2) {
+      showToast('Agent name must be at least 2 characters', 'error');
+      return;
+    }
     if (!draft.greeting.trim()) {
       showToast('Spoken opening greeting cannot be empty', 'error');
       return;
     }
     try {
+      const cleanName = draft.name.trim();
       await updateAgent(
         activeAgent.id,
         {
+          name: cleanName,
+          shortName: cleanName.split('—')[0].trim().slice(0, 32),
           voiceId: draft.voiceId,
           speakingSpeed: Number(draft.speakingSpeed),
           voicePitch: Number(draft.voicePitch),
@@ -357,6 +384,22 @@ export default function VoiceStudio() {
 
           {studioTab === 'persona' ? (
             <>
+              {/* Agent Name */}
+              <div className="field-group">
+                <label htmlFor="studio-agent-name" className="field-label">
+                  Agent name
+                </label>
+                <input
+                  id="studio-agent-name"
+                  type="text"
+                  className="field-input"
+                  value={draft.name}
+                  onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="Enter agent name"
+                  maxLength={80}
+                />
+              </div>
+
               {/* Neural Voice Model Picker */}
               <div className="stack-sm">
                 <div className="flex-between">
@@ -612,19 +655,21 @@ export default function VoiceStudio() {
 
               {/* Company Logo */}
               <div className="field-group">
-                <label htmlFor="custom-company-logo" className="field-label">
-                  Company logo (URL or upload)
-                </label>
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                  <input
-                    id="custom-company-logo"
-                    type="text"
-                    className="field-input"
-                    style={{ flex: 1, minWidth: 200 }}
-                    placeholder="https://yourdomain.com/logo.png"
-                    value={draft.companyLogo}
-                    onChange={(e) => setDraft((p) => ({ ...p, companyLogo: e.target.value }))}
-                  />
+                <span className="field-label">Company logo</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                  {draft.companyLogo && (
+                    <img
+                      src={draft.companyLogo}
+                      alt="Uploaded company logo"
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 'var(--radius-md)',
+                        objectFit: 'cover',
+                        border: '1px solid var(--color-outline-variant)',
+                      }}
+                    />
+                  )}
                   <label
                     htmlFor="logo-file-upload"
                     style={{
@@ -821,7 +866,7 @@ export default function VoiceStudio() {
                         textOverflow: 'ellipsis',
                       }}
                     >
-                      {activeAgent?.name.split('—')[0].trim()} • {workspace.shortName}
+                      {(draft.name || activeAgent?.name || '').split('—')[0].trim()} • {workspace.shortName}
                     </span>
                     <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)' }}>
                       Listening • {selectedVoice.name} ({Number(draft.speakingSpeed).toFixed(2)}x)

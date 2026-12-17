@@ -26,6 +26,7 @@ export default function EmbedIntegration() {
 
   const embedSnippet = `<script
   src="${widgetScriptUrl}"
+  data-agent-id="${agent?.id || 'YOUR_AGENT_ID'}"
   data-api-key="vx_agt_xxxxxxxxxxxxxx"
   async
 ></script>`;
@@ -113,6 +114,7 @@ export default function RootLayout({ children }) {
         {children}
         <Script
           src="${widgetScriptUrl}"
+          data-agent-id="${agent?.id || 'YOUR_AGENT_ID'}"
           data-api-key="vx_agt_xxxxxxxxxxxxxx"
           strategy="afterInteractive"
         />

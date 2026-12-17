@@ -33,6 +33,7 @@ export default function VoiceAgents() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [createOpen, setCreateOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
 
   const [form, setForm] = useState({
     name: '',
@@ -258,17 +259,18 @@ export default function VoiceAgents() {
                     >
                       Configure
                     </Button>
-                    {agents.length > 1 && (
-                      <button
-                        type="button"
-                        className="btn-icon"
-                        aria-label={`Delete ${agent.name}`}
-                        title="Delete agent"
-                        onClick={() => setConfirmDelete(agent)}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      aria-label={`Delete ${agent.name}`}
+                      title="Delete agent"
+                      onClick={() => {
+                        setDeleteConfirmText('');
+                        setConfirmDelete(agent);
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -427,20 +429,50 @@ export default function VoiceAgents() {
       {/* Confirm Delete Agent Modal */}
       <Modal
         open={Boolean(confirmDelete)}
-        onClose={() => setConfirmDelete(null)}
+        onClose={() => {
+          setConfirmDelete(null);
+          setDeleteConfirmText('');
+        }}
         title="Remove Voice Agent"
         subtitle={`Are you sure you want to delete "${confirmDelete?.name}"?`}
       >
         <p className="text-body-md muted-text">
           Any Embed Widgets referencing <span className="text-mono-sm">{confirmDelete?.id}</span> will stop responding until reassigned.
         </p>
+        <div className="field-group">
+          <label htmlFor="delete-agent-confirm" className="field-label">
+            Type <span className="text-mono-sm">{confirmDelete?.name}</span> to confirm
+          </label>
+          <input
+            id="delete-agent-confirm"
+            type="text"
+            className="field-input"
+            placeholder={confirmDelete?.name || ''}
+            value={deleteConfirmText}
+            onChange={(e) => setDeleteConfirmText(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button variant="secondary" onClick={() => setConfirmDelete(null)}>Cancel</Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setConfirmDelete(null);
+              setDeleteConfirmText('');
+            }}
+          >
+            Cancel
+          </Button>
           <Button
             variant="danger"
+            disabled={
+              !confirmDelete?.name ||
+              deleteConfirmText.trim() !== confirmDelete.name.trim()
+            }
             onClick={() => {
               deleteAgent(confirmDelete.id);
               setConfirmDelete(null);
+              setDeleteConfirmText('');
             }}
           >
             Delete agent

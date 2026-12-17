@@ -39,7 +39,7 @@ export default function LandingPage() {
     setSamplePlaying(next);
 
     if (next) {
-      showToast('Playing live voice sample: Aria (390ms latency)');
+      showToast('Playing live voice sample (390ms latency)');
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
           window.speechSynthesis.cancel();
@@ -120,10 +120,10 @@ export default function LandingPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <ThemeToggleButton />
             <Link to="/auth?mode=signin" className="btn btn-tertiary hide-sm">
-              Sign in
+              Log in
             </Link>
             <Link to="/auth?mode=signup" className="btn btn-primary hide-sm">
-              Start free trial
+              Sign up
             </Link>
             <button
               type="button"
@@ -166,10 +166,10 @@ export default function LandingPage() {
           </a>
           <div style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--color-outline-faint)' }}>
             <Link to="/auth?mode=signin" className="btn btn-secondary btn-full">
-              Sign in
+              Log in
             </Link>
             <Link to="/auth?mode=signup" className="btn btn-primary btn-full">
-              Start free trial
+              Sign up
             </Link>
           </div>
         </div>
@@ -205,10 +205,7 @@ export default function LandingPage() {
                   ) : (
                     <PlayCircle size={18} className="primary-text" aria-hidden="true" />
                   )}
-                  <span>{samplePlaying ? 'Playing Aria sample...' : 'Hear live sample'}</span>
-                </Button>
-                <Button variant="tertiary" size="lg" onClick={() => navigate('/dashboard')}>
-                  Open demo dashboard
+                  <span>{samplePlaying ? 'Playing live sample...' : 'Hear live sample'}</span>
                 </Button>
               </div>
 
@@ -245,10 +242,10 @@ export default function LandingPage() {
                   </div>
                   <div className="stack-xs" style={{ minWidth: 0 }}>
                     <span className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-                      Aria • Acme Cloud Support
+                      Voxly AI • Support Assistant
                     </span>
                     <span className="text-body-sm muted-text">
-                      Speaking from Product_Pricing_2026.pdf
+                      Speaking from Knowledge Base
                     </span>
                   </div>
                 </div>
@@ -301,7 +298,7 @@ export default function LandingPage() {
                     }}
                   >
                     <span className="text-mono-sm" style={{ opacity: 0.92 }}>
-                      Source: Enterprise_SLA.pdf • p.4
+                      Source: Support_Guide.pdf • p.4
                     </span>
                     <span className="text-mono-sm tabular-nums">390ms</span>
                   </div>
@@ -457,9 +454,6 @@ export default function LandingPage() {
               </pre>
               <div className="flex-between">
                 <span className="text-body-sm muted-text">Domain-locked &amp; lightweight</span>
-                <Link to="/embed" className="text-label-md primary-text">
-                  Open Embed &amp; Install →
-                </Link>
               </div>
             </div>
           </div>
@@ -851,7 +845,7 @@ export default function LandingPage() {
               © 2026 Voxly Inc. All rights reserved.
             </span>
             <span className="text-body-sm muted-text">
-              v.0.07
+              v.0.08
             </span>
           </div>
         </div>
@@ -893,7 +887,7 @@ export default function LandingPage() {
               id="sales-name"
               type="text"
               className="field-input"
-              placeholder="Alex Rivera"
+              placeholder="Your full name"
               value={contactForm.name}
               onChange={(e) => setContactForm((p) => ({ ...p, name: e.target.value }))}
             />
@@ -904,7 +898,7 @@ export default function LandingPage() {
               id="sales-email"
               type="email"
               className="field-input"
-              placeholder="alex@enterprise.com"
+              placeholder="you@company.com"
               value={contactForm.email}
               onChange={(e) => setContactForm((p) => ({ ...p, email: e.target.value }))}
             />
@@ -915,7 +909,7 @@ export default function LandingPage() {
               id="sales-company"
               type="text"
               className="field-input"
-              placeholder="Enterprise Corp"
+              placeholder="Your company name"
               value={contactForm.company}
               onChange={(e) => setContactForm((p) => ({ ...p, company: e.target.value }))}
             />
@@ -934,7 +928,7 @@ export default function LandingPage() {
           {contactError && <p className="field-error">{contactError}</p>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <Button variant="secondary" onClick={() => setContactOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary">Request enterprise demo</Button>
+            <Button type="submit" variant="primary">Submit request</Button>
           </div>
         </form>
       </Modal>

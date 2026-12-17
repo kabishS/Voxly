@@ -288,6 +288,8 @@ export function renderEmbedWidgetScript() {
       headphones: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>',
       sparkles: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>',
       message: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>',
+      male: '<span style="font-size:18px;line-height:1">👨</span>',
+      female: '<span style="font-size:18px;line-height:1">👩</span>',
     };
     const launcherIconHtml = iconSvgs[config.widgetIcon] || iconSvgs.orb;
     const logoHtml = config.companyLogo
@@ -332,13 +334,20 @@ export function renderEmbedWidgetScript() {
         .vx-orb-btn.is-active .vx-dot { animation: vxWave 0.8s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
         .vx-pill { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: \${pal.pillBg}; border: 1px solid \${pal.pillBorder}; color: \${pal.text}; }
         .vx-cap { font-size: 13px; line-height: 1.45; text-align: center; color: \${pal.text}; margin: 0; max-width: 92%; }
-        .vx-body { padding: 14px; height: 230px; overflow-y: auto; display: none; flex-direction: column; gap: 8px; font-size: 13px; background: \${cardBg}; color: \${cardText}; }
-        .vx-msg { padding: 9px 12px; border-radius: 10px; line-height: 1.4; max-width: 86%; }
-        .vx-agent { background: rgba(148,163,184,0.12); color: \${cardText}; border: 1px solid rgba(148,163,184,0.25); align-self: flex-start; }
-        .vx-user { background: \${accent}; color: #fff; align-self: flex-end; }
-        .vx-form { display: none; gap: 6px; padding: 10px; border-top: 1px solid #e2e8f0; background: \${cardBg}; }
-        .vx-input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; background: \${cardBg}; color: \${cardText}; }
-        .vx-send { background: \${accent}; color: #fff; border: none; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
+        .vx-body { padding: 14px; height: 265px; overflow-y: auto; display: none; flex-direction: column; gap: 10px; font-size: 13px; background: \${cardBg}; color: \${cardText}; }
+        .vx-msg { padding: 10px 13px; line-height: 1.45; max-width: 84%; word-break: break-word; }
+        .vx-agent { background: rgba(148,163,184,0.12); color: \${cardText}; border: 1px solid rgba(148,163,184,0.22); align-self: flex-start; border-radius: 4px 14px 14px 14px; box-shadow: 0 1px 3px rgba(15,23,42,0.05); }
+        .vx-user { background: \${accent}; color: #fff; align-self: flex-end; border-radius: 14px 14px 4px 14px; box-shadow: 0 3px 10px rgba(0,55,176,0.2); }
+        .vx-typing { display: inline-flex; align-items: center; gap: 4px; padding: 10px 14px; }
+        .vx-typing i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.55; animation: vxBlink 1.1s infinite ease-in-out; font-style: normal; }
+        .vx-typing i:nth-child(2) { animation-delay: 0.18s; }
+        .vx-typing i:nth-child(3) { animation-delay: 0.36s; }
+        .vx-form { display: none; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid rgba(148,163,184,0.22); background: \${cardBg}; }
+        .vx-input { flex: 1; padding: 9px 13px; border: 1px solid rgba(148,163,184,0.38); border-radius: 999px; font-size: 13px; background: \${cardBg}; color: \${cardText}; outline: none; }
+        .vx-input:focus { border-color: \${accent}; }
+        .vx-send { background: \${accent}; color: #fff; border: none; border-radius: 999px; padding: 9px 15px; cursor: pointer; font-weight: 600; font-size: 12.5px; }
+        .vx-powered { text-align: center; font-size: 11px; padding: 6px 12px 8px; opacity: 0.72; background: \${cardBg}; color: \${cardText}; border-top: 1px solid rgba(148,163,184,0.14); }
+        @keyframes vxBlink { 0%,80%,100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
         @keyframes vxSpin { to { transform: rotate(360deg); } }
         @keyframes vxPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
         @keyframes vxWave { 0% { transform: translateY(0) scale(0.85); } 100% { transform: translateY(5px) scale(1.25); } }
@@ -378,9 +387,10 @@ export function renderEmbedWidgetScript() {
             <div class="vx-msg vx-agent">\${esc(welcomeText)}</div>
           </div>
           <form class="vx-form" id="vx-form">
-            <input class="vx-input" id="vx-input" placeholder="Type in chat (text reply only)..." />
-            <button class="vx-send" type="submit">Ask</button>
+            <input class="vx-input" id="vx-input" placeholder="Message AI assistant..." />
+            <button class="vx-send" type="submit">Send</button>
           </form>
+          <div class="vx-powered">Powered by Voxly</div>
         </div>
         <button class="vx-btn" id="vx-toggle">
           \${launcherIconHtml}
@@ -462,15 +472,21 @@ export function renderEmbedWidgetScript() {
       uDiv.textContent = q;
       log.appendChild(uDiv);
       log.scrollTop = log.scrollHeight;
+      const typingDiv = document.createElement('div');
+      typingDiv.className = 'vx-msg vx-agent vx-typing';
+      typingDiv.innerHTML = '<i></i><i></i><i></i>';
+      log.appendChild(typingDiv);
+      log.scrollTop = log.scrollHeight;
       setOrbState('thinking', 'You: "' + q + '"');
 
       try {
         const ansRes = await fetch(apiBase + '/api/public/voice/' + encodeURIComponent(agentId) + '/answer', {
           method: 'POST',
           headers: Object.assign({ 'Content-Type': 'application/json' }, baseHeaders),
-          body: JSON.stringify({ question: q, sessionId, history: history.slice(-6) })
+          body: JSON.stringify({ question: q, sessionId, history: history.slice(-20) })
         });
         const ans = await ansRes.json();
+        typingDiv.remove();
         const replyText = ans.answer || ans.message || 'No response available.';
         history.push({ role: 'user', content: q }, { role: 'assistant', content: replyText });
         const aDiv = document.createElement('div');
@@ -497,6 +513,7 @@ export function renderEmbedWidgetScript() {
           setOrbState('idle', replyText);
         }
       } catch (_) {
+        typingDiv.remove();
         inFlight = false;
         setOrbState('idle', 'Unable to reach Voxly server.');
         if (voiceSessionActive) scheduleNextTurn(600);

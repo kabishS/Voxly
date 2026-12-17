@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
-import { API_BASE_URL, isApiConfigured, voxlyApi } from '../services/api';
+import { isApiConfigured, voxlyApi } from '../services/api';
 import { Button, ThemeToggleButton } from '../components/Buttons';
 import { Modal } from '../components/Modals';
 import { VoxlyLogo } from '../components/VoxlyLogo';
@@ -30,10 +30,6 @@ export default function AuthPage() {
     if (paramMode === 'signin' || paramMode === 'signup') {
       setMode(paramMode);
       setErrors({});
-    }
-    const oauthErr = searchParams.get('oauth_error');
-    if (oauthErr) {
-      setErrors({ form: oauthErr });
     }
   }, [searchParams]);
 
@@ -77,18 +73,6 @@ export default function AuthPage() {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleSso = (provider) => {
-    const slug = provider.toLowerCase();
-    if (!isApiConfigured()) {
-      showToast(`${provider} SSO requires backend connection (set VITE_API_BASE_URL)`);
-      return;
-    }
-    const returnTo = window.location.origin;
-    window.location.assign(
-      `${API_BASE_URL}/api/auth/oauth/${encodeURIComponent(slug)}?returnTo=${encodeURIComponent(returnTo)}`
-    );
   };
 
   const handlePasswordReset = async (e) => {
@@ -149,10 +133,10 @@ export default function AuthPage() {
 
         <div className="auth-quote-box">
           <p className="text-body-md">
-            &ldquo;Voxly cut our inbound billing tickets by 61% in the first week. Callers get spoken answers straight from our SLA PDFs.&rdquo;
+            &ldquo;Our customers get instant voice answers directly from our product guides, 24/7, without waiting in a support queue.&rdquo;
           </p>
           <span className="text-label-md" style={{ opacity: 0.9 }}>
-            Hannah Ortiz — VP Support, Northstar Billing
+            Karthik Raj — Operations Lead, RetailDesk
           </span>
         </div>
       </aside>
@@ -212,22 +196,6 @@ export default function AuthPage() {
                 : 'Sign in to manage your AI voice agents and PDFs.'}
             </p>
           </header>
-
-          {/* SSO Buttons */}
-          <div className="grid-2" style={{ gap: 8 }}>
-            <Button variant="secondary" onClick={() => handleSso('Google')}>
-              Google
-            </Button>
-            <Button variant="secondary" onClick={() => handleSso('GitHub')}>
-              GitHub
-            </Button>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ flex: 1, height: 1, backgroundColor: 'var(--color-outline-subtle)' }} />
-            <span className="text-body-sm muted-text">or continue with email</span>
-            <div style={{ flex: 1, height: 1, backgroundColor: 'var(--color-outline-subtle)' }} />
-          </div>
 
           {/* Auth Form */}
           <form className="stack-md" onSubmit={handleSubmit} noValidate>
@@ -352,7 +320,7 @@ export default function AuthPage() {
               id="reset-email"
               type="email"
               className="field-input"
-              placeholder="sarah@acmecloud.io"
+              placeholder="you@company.com"
               value={resetEmail}
               onChange={(e) => setResetEmail(e.target.value)}
             />

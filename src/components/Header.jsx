@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { AudioLines, CreditCard, ExternalLink, FileUp, LogOut, Menu, Mic, Settings } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
 import { Badge, Button, ThemeToggleButton } from './Buttons';
+import { Modal } from './Modals';
 
 export function Header({ title, onOpenMobileMenu }) {
   const { primaryAgent, user, workspace, openTestModal, openUploadModal, signOutUser } = useVoxly();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
 
@@ -143,10 +145,9 @@ export function Header({ title, onOpenMobileMenu }) {
                 type="button"
                 className="dropdown-item dropdown-item--danger"
                 role="menuitem"
-                onClick={async () => {
+                onClick={() => {
                   setMenuOpen(false);
-                  await signOutUser();
-                  navigate('/auth');
+                  setLogoutConfirmOpen(true);
                 }}
               >
                 <LogOut size={15} aria-hidden="true" />
@@ -156,6 +157,29 @@ export function Header({ title, onOpenMobileMenu }) {
           )}
         </div>
       </div>
+
+      <Modal
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        title="Confirm Sign Out"
+        subtitle="Are you sure you want to log out of your Voxly workspace?"
+      >
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Button variant="secondary" onClick={() => setLogoutConfirmOpen(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            onClick={async () => {
+              setLogoutConfirmOpen(false);
+              await signOutUser();
+              navigate('/auth');
+            }}
+          >
+            Sign out
+          </Button>
+        </div>
+      </Modal>
     </header>
   );
 }

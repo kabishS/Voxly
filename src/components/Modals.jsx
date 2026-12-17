@@ -203,7 +203,7 @@ export function TestVoiceAgentModal() {
           item.source !== 'Backend connection required' &&
           item.source !== 'Request error'
       )
-      .slice(-6)
+      .slice(-20)
       .map((item) => ({
         role: item.role === 'user' ? 'user' : 'assistant',
         content: item.text,
@@ -529,69 +529,108 @@ export function TestVoiceAgentModal() {
             {/* Transcript History */}
             <div
               ref={transcriptBoxRef}
-              className="stack-sm"
               style={{
-                maxHeight: 240,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+                height: 300,
                 overflowY: 'auto',
-                padding: 12,
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--color-outline-faint)',
+                padding: 16,
+                borderRadius: 'var(--radius-lg)',
+                border: '1px solid var(--color-outline-subtle)',
                 backgroundColor: 'var(--color-surface)',
               }}
             >
-              {transcript.map((item, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    alignSelf: item.role === 'user' ? 'flex-end' : 'flex-start',
-                    maxWidth: '88%',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '10px 14px',
-                    backgroundColor:
-                      item.role === 'user'
-                        ? 'var(--color-surface-container-low)'
-                        : 'var(--color-primary)',
-                    color:
-                      item.role === 'user'
-                        ? 'var(--color-on-surface)'
-                        : 'var(--color-on-primary)',
-                  }}
-                >
-                  <p className="text-body-md">{item.text}</p>
-                  {item.role === 'agent' && (
+              {transcript.map((item, idx) => {
+                const isUser = item.role === 'user';
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: isUser ? 'flex-end' : 'flex-start',
+                      gap: 4,
+                    }}
+                  >
+                    <span
+                      className="text-body-sm muted-text"
+                      style={{ fontSize: 11, fontWeight: 600, padding: '0 4px' }}
+                    >
+                      {isUser ? 'You' : activeAgent?.name?.split('—')[0]?.trim() || 'AI Agent'}
+                    </span>
                     <div
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                        marginTop: 6,
-                        paddingTop: 6,
-                        borderTop: '1px solid rgba(255,255,255,0.2)',
+                        maxWidth: '84%',
+                        borderRadius: isUser ? '16px 16px 4px 16px' : '4px 16px 16px 16px',
+                        padding: '10px 14px',
+                        backgroundColor: isUser
+                          ? 'var(--color-primary)'
+                          : 'var(--color-surface-container-low)',
+                        color: isUser
+                          ? 'var(--color-on-primary)'
+                          : 'var(--color-on-surface)',
+                        border: isUser ? 'none' : '1px solid var(--color-outline-faint)',
+                        boxShadow: isUser
+                          ? '0 4px 12px rgba(0, 55, 176, 0.18)'
+                          : '0 1px 3px rgba(15, 23, 42, 0.05)',
                       }}
                     >
-                      <span className="text-mono-sm" style={{ opacity: 0.9 }}>
-                        {item.source}
-                      </span>
-                      {item.latencyMs && (
-                        <span className="text-mono-sm tabular-nums">{item.latencyMs}ms</span>
+                      <p className="text-body-md" style={{ lineHeight: 1.5 }}>{item.text}</p>
+                      {!isUser && (item.source || item.latencyMs) && (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            marginTop: 8,
+                            paddingTop: 6,
+                            borderTop: '1px solid var(--color-outline-faint)',
+                          }}
+                        >
+                          <span className="text-mono-sm muted-text" style={{ fontSize: 11 }}>
+                            {item.source}
+                          </span>
+                          {item.latencyMs && (
+                            <span
+                              className="text-mono-sm tabular-nums"
+                              style={{
+                                fontSize: 11,
+                                padding: '2px 7px',
+                                borderRadius: 999,
+                                backgroundColor: 'var(--color-secondary-container)',
+                                color: 'var(--color-primary)',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {item.latencyMs}ms
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
-                  )}
-                </div>
-              ))}
+                  </div>
+                );
+              })}
               {stage === 'retrieving' && (
-                <div
-                  style={{
-                    alignSelf: 'flex-start',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '8px 14px',
-                    backgroundColor: 'var(--color-primary)',
-                    color: 'var(--color-on-primary)',
-                    opacity: 0.8,
-                  }}
-                >
-                  <p className="text-body-sm">Thinking &amp; searching Knowledge Base...</p>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+                  <span className="text-body-sm muted-text" style={{ fontSize: 11, fontWeight: 600, padding: '0 4px' }}>
+                    {activeAgent?.name?.split('—')[0]?.trim() || 'AI Agent'}
+                  </span>
+                  <div
+                    style={{
+                      borderRadius: '4px 16px 16px 16px',
+                      padding: '10px 14px',
+                      backgroundColor: 'var(--color-surface-container-low)',
+                      border: '1px solid var(--color-outline-faint)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <span className="text-body-sm muted-text">Thinking...</span>
+                  </div>
                 </div>
               )}
             </div>
@@ -602,25 +641,53 @@ export function TestVoiceAgentModal() {
                 e.preventDefault();
                 runVoiceQuery(question, { speakReply: false });
               }}
-              style={{ display: 'flex', gap: 8 }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '6px 6px 6px 12px',
+                borderRadius: 'var(--radius-full)',
+                border: '1px solid var(--color-outline-variant)',
+                backgroundColor: 'var(--color-surface-container-lowest)',
+              }}
             >
               <input
                 id="test-question-input"
                 name="question"
                 type="text"
-                className="field-input"
-                placeholder="Type a question in chat (text reply only)..."
+                style={{
+                  flex: 1,
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
+                  color: 'var(--color-on-surface)',
+                  fontSize: 14,
+                }}
+                placeholder="Message your AI agent..."
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 aria-label="Test question"
               />
-              <Button type="submit" variant="primary" disabled={!question.trim() || stage === 'retrieving'}>
-                <Send size={15} aria-hidden="true" />
-                <span>Ask</span>
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                style={{ borderRadius: 'var(--radius-full)', padding: '8px 14px' }}
+                disabled={!question.trim() || stage === 'retrieving'}
+              >
+                <Send size={14} aria-hidden="true" />
+                <span>Send</span>
               </Button>
             </form>
           </>
         )}
+
+        <div
+          className="text-body-sm muted-text"
+          style={{ textAlign: 'center', fontSize: 11, paddingTop: 2 }}
+        >
+          Powered by Voxly
+        </div>
       </div>
     </Modal>
   );
@@ -948,6 +1015,13 @@ export function UploadPdfModal() {
             {errorMsg}
           </div>
         )}
+
+        <div
+          className="text-body-sm muted-text"
+          style={{ textAlign: 'center', fontSize: 11, paddingTop: 2 }}
+        >
+          Powered by Voxly
+        </div>
       </div>
     </Modal>
   );

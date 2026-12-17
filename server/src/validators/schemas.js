@@ -145,7 +145,7 @@ export function validateBusinessPatch(body = {}) {
 }
 
 const HEX_COLOR_RE = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-const ALLOWED_WIDGET_ICONS = new Set(['orb', 'mic', 'headphones', 'sparkles', 'message']);
+const ALLOWED_WIDGET_ICONS = new Set(['orb', 'mic', 'headphones', 'sparkles', 'message', 'male', 'female']);
 
 function sanitizeHexColor(raw, fallback) {
   if (raw === undefined || raw === null || raw === '') return fallback;
