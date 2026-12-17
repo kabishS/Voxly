@@ -21,15 +21,60 @@ function timingSafeTextEqual(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-export function verifySuperAdminCredentials(email, password) {
-  if (!env.superAdminEmail || !env.superAdminPassword) return false;
+function hashSuperAdminPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifySuperAdminPasswordHash(password, storedHash) {
+  const [salt, keyHex] = String(storedHash || '').split(':');
+  if (!salt || !keyHex) return false;
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
+
+export async function ensureSeededSuperAdmin() {
+  if (!env.superAdminEmail || !env.superAdminPassword) return null;
+  const existing = await localStore.findOne(
+    'superAdmins',
+    (a) => a.email === env.superAdminEmail
+  );
+  if (existing) return existing;
+  return localStore.insert('superAdmins', {
+    id: `sa_${crypto.randomBytes(6).toString('hex')}`,
+    email: env.superAdminEmail,
+    passwordHash: hashSuperAdminPassword(env.superAdminPassword),
+    role: 'super_admin',
+    createdAt: new Date().toISOString(),
+  });
+}
+
+export async function verifySuperAdminCredentials(email, password) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
   const rawPassword = String(password || '');
   if (!normalizedEmail || !rawPassword) return false;
-  return (
-    timingSafeTextEqual(normalizedEmail, env.superAdminEmail) &&
-    timingSafeTextEqual(rawPassword, env.superAdminPassword)
+
+  const dbAdmin = await localStore.findOne(
+    'superAdmins',
+    (a) => String(a.email || '').trim().toLowerCase() === normalizedEmail
   );
+  if (dbAdmin && verifySuperAdminPasswordHash(rawPassword, dbAdmin.passwordHash)) {
+    return true;
+  }
+
+  if (!env.superAdminEmail || !env.superAdminPassword) return false;
+  const envMatched =
+    timingSafeTextEqual(normalizedEmail, env.superAdminEmail) &&
+    timingSafeTextEqual(rawPassword, env.superAdminPassword);
+
+  if (envMatched) {
+    await ensureSeededSuperAdmin();
+    return true;
+  }
+  return false;
 }
 
 export function signSuperAdminToken(email) {

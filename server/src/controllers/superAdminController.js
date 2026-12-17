@@ -21,16 +21,17 @@ export async function loginSuperAdmin(req, res) {
     throw new AppError(400, 'Super Admin email and password are required.', 'VALIDATION_ERROR');
   }
 
-  if (!verifySuperAdminCredentials(email, password)) {
+  const valid = await verifySuperAdminCredentials(email, password);
+  if (!valid) {
     throw new AppError(401, 'Invalid Super Admin credentials.', 'INVALID_CREDENTIALS');
   }
 
-  const token = signSuperAdminToken(env.superAdminEmail);
+  const token = signSuperAdminToken(email);
   setSuperAdminCookie(res, token);
 
   res.status(200).json({
     superAdmin: {
-      email: env.superAdminEmail,
+      email,
       role: 'super_admin',
     },
     token,

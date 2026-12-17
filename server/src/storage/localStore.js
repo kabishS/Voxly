@@ -17,6 +17,7 @@ const COLLECTIONS = [
   'inquiries',
   'passwordResets',
   'systemSettings',
+  'superAdmins',
 ];
 
 class MongoStore {
