@@ -162,7 +162,7 @@ export function Header({ title, onOpenMobileMenu }) {
         open={logoutConfirmOpen}
         onClose={() => setLogoutConfirmOpen(false)}
         title="Confirm Sign Out"
-        subtitle="Are you sure you want to log out of your Voxly workspace?"
+        subtitle="Are you sure you want to log out of your Kural workspace?"
       >
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Button variant="secondary" onClick={() => setLogoutConfirmOpen(false)}>

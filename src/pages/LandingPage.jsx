@@ -108,6 +108,9 @@ export default function LandingPage() {
             <a href="#features" className="text-label-lg muted-text">
               Voice engine
             </a>
+            <a href="#docs" className="text-label-lg muted-text">
+              Embed docs
+            </a>
             <a href="#pricing" className="text-label-lg muted-text">
               Pricing
             </a>
@@ -116,9 +119,6 @@ export default function LandingPage() {
             </a>
             <a href="#faq" className="text-label-lg muted-text">
               FAQ
-            </a>
-            <a href="#docs" className="text-label-lg muted-text">
-              Embed docs
             </a>
           </nav>
 
@@ -160,6 +160,9 @@ export default function LandingPage() {
           <a href="#features" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
             Voice engine
           </a>
+          <a href="#docs" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
+            Embed docs
+          </a>
           <a href="#pricing" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
             Pricing
           </a>
@@ -168,9 +171,6 @@ export default function LandingPage() {
           </a>
           <a href="#faq" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
             FAQ
-          </a>
-          <a href="#docs" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
-            Embed docs
           </a>
           <div style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--color-outline-faint)' }}>
             <Link to="/auth?mode=signin" className="btn btn-secondary btn-full">
@@ -199,7 +199,7 @@ export default function LandingPage() {
               </h1>
 
               <p className="text-body-lg muted-text" style={{ maxWidth: '58ch' }}>
-                Upload PDFs, CSVs, Excel sheets, website URLs, or text guides. Voxly indexes every detail and deploys a multilingual voice &amp; chat assistant onto your site in two minutes.
+                Upload PDFs, CSVs, Excel sheets, website URLs, or text guides. Kural indexes every detail and deploys a multilingual voice &amp; chat assistant onto your site in two minutes.
               </p>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
@@ -250,7 +250,7 @@ export default function LandingPage() {
                   </div>
                   <div className="stack-xs" style={{ minWidth: 0 }}>
                     <span className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-                      Voxly AI • Support Assistant
+                      Kural AI • Support Assistant
                     </span>
                     <span className="text-body-sm muted-text">
                       Speaking from Knowledge Base
@@ -357,7 +357,7 @@ export default function LandingPage() {
                   Feed Knowledge Base
                 </h3>
                 <p className="text-body-md muted-text">
-                  Upload PDFs, CSVs, Excel files, website URLs, or text notes. Voxly chunks and indexes every answer automatically.
+                  Upload PDFs, CSVs, Excel files, website URLs, or text notes. Kural chunks and indexes every answer automatically.
                 </p>
               </article>
 
@@ -633,7 +633,7 @@ export default function LandingPage() {
                       avatar: '/avatars/arun.jpg',
                       rating: 5,
                       quote:
-                        'Voxly has made customer support much easier. The AI voice agent answers customer questions quickly and professionally.',
+                        'Kural has made customer support much easier. The AI voice agent answers customer questions quickly and professionally.',
                     },
                     {
                       name: 'Rahul S',
@@ -661,7 +661,7 @@ export default function LandingPage() {
                       avatar: '/avatars/priya.jpg',
                       rating: 5,
                       quote:
-                        'Voxly provides a convenient way for customers to get answers without waiting for a support representative.',
+                        'Kural provides a convenient way for customers to get answers without waiting for a support representative.',
                     },
                     {
                       name: 'Divya S',
@@ -751,42 +751,42 @@ export default function LandingPage() {
                 Frequently Asked Questions
               </h2>
               <p className="text-body-md muted-text">
-                Everything you need to know about creating, customizing, and embedding Voxly AI Voice Agents.
+                Everything you need to know about creating, customizing, and embedding Kural AI Voice Agents.
               </p>
             </div>
 
             <div className="stack-sm">
               {[
                 {
-                  q: '1. What is Voxly?',
-                  a: 'Voxly is a no-code AI Voice & Chat Support platform that turns your business documents, website URLs, and guides into a live multilingual voice and chat assistant for your website.',
+                  q: '1. What is Kural?',
+                  a: 'Kural is a no-code AI Voice & Chat Support platform that turns your business documents, website URLs, and guides into a live multilingual voice and chat assistant for your website.',
                 },
                 {
-                  q: '2. How does Voxly work?',
-                  a: 'Upload your Knowledge Base content, customize your Voice Agent in AI Voice Studio, and embed one <script> tag on your website. When visitors speak or type, Voxly retrieves relevant answers from your data and replies in real time.',
+                  q: '2. How does Kural work?',
+                  a: 'Upload your Knowledge Base content, customize your Voice Agent in AI Voice Studio, and embed one <script> tag on your website. When visitors speak or type, Kural retrieves relevant answers from your data and replies in real time.',
                 },
                 {
                   q: '3. How can I create an AI Voice Agent?',
                   a: 'Sign up for a workspace, open AI Voice agents, click Create voice agent, pick a neural voice, language, and AI behavior prompt, and save your agent.',
                 },
                 {
-                  q: '4. Can I integrate Voxly into my website?',
+                  q: '4. Can I integrate Kural into my website?',
                   a: 'Yes. Every Voice Agent generates a universal embed snippet in Embed & install that works on HTML websites, React, Next.js, Vue, Angular, WordPress, Shopify, Webflow, GitHub Pages, Netlify, Vercel, and localhost.',
                 },
                 {
-                  q: '5. Do I need coding knowledge to use Voxly?',
+                  q: '5. Do I need coding knowledge to use Kural?',
                   a: 'No coding knowledge is required. You can manage voices, colors, logos, Knowledge Base files, and allowed domains visually from the dashboard and paste a single snippet before </body>.',
                 },
                 {
                   q: '6. What types of documents can I upload?',
-                  a: 'Voxly supports PDFs, CSV files, Excel spreadsheets (.xlsx/.xls), website URLs, and direct text input feeds.',
+                  a: 'Kural supports PDFs, CSV files, Excel spreadsheets (.xlsx/.xls), website URLs, and direct text input feeds.',
                 },
                 {
-                  q: '7. Does Voxly support multiple AI Voice Agents?',
+                  q: '7. Does Kural support multiple AI Voice Agents?',
                   a: 'Yes. Depending on your active plan or Custom Plan configuration, you can create and manage multiple Voice Agents with separate voices, Knowledge Bases, and API keys.',
                 },
                 {
-                  q: '8. How does Voxly calculate AI token usage?',
+                  q: '8. How does Kural calculate AI token usage?',
                   a: 'AI token usage is calculated from the visitor prompt, retrieved Knowledge Base excerpts, and generated AI response for each voice or chat interaction, tracked in your dashboard and Analytics.',
                 },
                 {
@@ -794,8 +794,8 @@ export default function LandingPage() {
                   a: 'Yes. In AI Voice Studio, you can edit the agent name, voice model, speaking speed, pitch, AI behavior prompt, primary/background/text/mic colors, company logo, widget launcher icon, screen position, and welcome message.',
                 },
                 {
-                  q: '10. Is my business data secure with Voxly?',
-                  a: 'Yes. Voxly enforces workspace-level tenant isolation, Allowed Domains protection for public embeds, server-side secret key handling, and configurable transcript retention and PII redaction settings.',
+                  q: '10. Is my business data secure with Kural?',
+                  a: 'Yes. Kural enforces workspace-level tenant isolation, Allowed Domains protection for public embeds, server-side secret key handling, and configurable transcript retention and PII redaction settings.',
                 },
               ].map((item, idx) => {
                 const isOpen = openFaqIndex === idx;
@@ -910,7 +910,7 @@ export default function LandingPage() {
                 onClick={() =>
                   setInfoModal({
                     title: 'Privacy & Data Retention',
-                    body: 'Voxly enforces strict tenant isolation across Knowledge Base PDFs, embeddings, and conversation metadata. Audio and transcripts are never retained unless explicitly enabled by workspace administrators.',
+                    body: 'Kural enforces strict tenant isolation across Knowledge Base PDFs, embeddings, and conversation metadata. Audio and transcripts are never retained unless explicitly enabled by workspace administrators.',
                   })
                 }
               >
@@ -960,10 +960,10 @@ export default function LandingPage() {
             style={{ paddingTop: 16, borderTop: '1px solid var(--color-outline-faint)' }}
           >
             <span className="text-body-sm muted-text">
-              © 2026 Voxly Inc. All rights reserved.
+              © 2026 Kural Inc. All rights reserved.
             </span>
             <span className="text-body-sm muted-text">
-              v.0.09
+              v.0.10
             </span>
           </div>
         </div>

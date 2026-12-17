@@ -92,7 +92,7 @@ export default function App() {
       }
       setUpdateStatus(status);
       if (prefillForm) {
-        setUpdateTitle((prev) => prev || status?.title || 'Voxly System Update');
+        setUpdateTitle((prev) => prev || status?.title || 'Kural System Update');
         setUpdateEndTimeIst((prev) => prev || status?.defaultEndIst || '');
       }
       return status;
@@ -291,7 +291,7 @@ export default function App() {
             </span>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <strong style={{ fontSize: 18 }}>Voxly</strong>
+                <strong style={{ fontSize: 18 }}>Kural</strong>
                 <span className="brand-pill">Super Admin</span>
               </div>
               <div style={{ fontSize: 13, color: 'var(--muted)' }}>
@@ -378,7 +378,7 @@ export default function App() {
                 <ShieldCheck size={19} />
               </span>
               <div>
-                <strong style={{ fontSize: 16, display: 'block' }}>Voxly</strong>
+                <strong style={{ fontSize: 16, display: 'block' }}>Kural</strong>
                 <span className="brand-pill">Super Admin</span>
               </div>
             </div>
@@ -573,7 +573,7 @@ export default function App() {
               <div>
                 <h1 style={{ margin: 0, fontSize: 20 }}>Schedule Application Update (IST)</h1>
                 <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-                  Show a centered update loading bar across the Voxly app until the specified IST end time.
+                  Show a centered update loading bar across the Kural app until the specified IST end time.
                 </p>
               </div>
 
@@ -624,7 +624,7 @@ export default function App() {
                     id="update-title-input"
                     type="text"
                     className="field-input"
-                    placeholder="e.g. Upgrading Voxly AI Engine"
+                    placeholder="e.g. Upgrading Kural AI Engine"
                     value={updateTitle}
                     onChange={(e) => setUpdateTitle(e.target.value)}
                     required
@@ -705,7 +705,7 @@ export default function App() {
                   <LogOut size={15} aria-hidden="true" />
                   <span>Sign out</span>
                 </button>
-                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.09</span>
+                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.10</span>
               </div>
             </section>
           )}

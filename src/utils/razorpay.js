@@ -36,7 +36,7 @@ export async function openRazorpayCheckout({ keyId, order, plan, prefill }) {
       key: keyId,
       amount: order.amount,
       currency: order.currency || 'INR',
-      name: 'Voxly AI',
+      name: 'Kural AI',
       description: `${plan.name} Plan (${plan.priceLabel || ''})`,
       order_id: order.id,
       prefill: {

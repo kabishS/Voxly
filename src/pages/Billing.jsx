@@ -126,7 +126,7 @@ export default function Billing() {
         <header className="flex-between flex-wrap">
           <div className="stack-xs">
             <h2 className="text-headline-sm" style={{ color: 'var(--color-on-surface)' }}>
-              Choose your Voxly plan
+              Choose your Kural plan
             </h2>
             <p className="text-body-md muted-text">
               Instant plan activation after Razorpay payment verification.

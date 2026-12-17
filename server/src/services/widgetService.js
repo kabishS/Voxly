@@ -343,10 +343,12 @@ export function renderEmbedWidgetScript() {
         .vx-msg { padding: 10px 13px; line-height: 1.45; max-width: 84%; word-break: break-word; }
         .vx-agent { background: rgba(148,163,184,0.12); color: \${cardText}; border: 1px solid rgba(148,163,184,0.22); align-self: flex-start; border-radius: 4px 14px 14px 14px; box-shadow: 0 1px 3px rgba(15,23,42,0.05); }
         .vx-user { background: \${accent}; color: #fff; align-self: flex-end; border-radius: 14px 14px 4px 14px; box-shadow: 0 3px 10px rgba(0,55,176,0.2); }
-        .vx-typing { display: inline-flex; align-items: center; gap: 4px; padding: 10px 14px; }
-        .vx-typing i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.55; animation: vxBlink 1.1s infinite ease-in-out; font-style: normal; }
-        .vx-typing i:nth-child(2) { animation-delay: 0.18s; }
-        .vx-typing i:nth-child(3) { animation-delay: 0.36s; }
+        .vx-typing { display: inline-flex; align-items: center; gap: 9px; padding: 9px 13px; }
+        .vx-k-badge { position: relative; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; flex-shrink: 0; }
+        .vx-k-ring { position: absolute; inset: 0; border-radius: 50%; padding: 2px; background: conic-gradient(from 0deg, \${accent}, #38bdf8, #818cf8, transparent 70%, \${accent}); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: vxSpin 1.05s linear infinite; }
+        .vx-k-core { position: relative; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; background: \${cardBg}; color: \${accent}; font-weight: 800; font-size: 11.5px; animation: vxKPulse 1.4s ease-in-out infinite; }
+        .vx-k-text { font-size: 12px; opacity: 0.72; }
+        @keyframes vxKPulse { 0%,100% { transform: scale(0.94); opacity: 0.85; } 50% { transform: scale(1.06); opacity: 1; } }
         .vx-form { display: none; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid rgba(148,163,184,0.22); background: \${cardBg}; }
         .vx-input { flex: 1; padding: 9px 13px; border: 1px solid rgba(148,163,184,0.38); border-radius: 999px; font-size: 13px; background: \${cardBg}; color: \${cardText}; outline: none; }
         .vx-input:focus { border-color: \${accent}; }
@@ -395,7 +397,7 @@ export function renderEmbedWidgetScript() {
             <input class="vx-input" id="vx-input" placeholder="Message AI assistant..." />
             <button class="vx-send" type="submit">Send</button>
           </form>
-          <div class="vx-powered">Powered by Voxly</div>
+          <div class="vx-powered">Powered by Kural</div>
         </div>
         <button class="vx-btn" id="vx-toggle">
           \${launcherIconHtml}
@@ -479,7 +481,7 @@ export function renderEmbedWidgetScript() {
       log.scrollTop = log.scrollHeight;
       const typingDiv = document.createElement('div');
       typingDiv.className = 'vx-msg vx-agent vx-typing';
-      typingDiv.innerHTML = '<i></i><i></i><i></i>';
+      typingDiv.innerHTML = '<span class="vx-k-badge"><span class="vx-k-ring"></span><span class="vx-k-core">K</span></span><span class="vx-k-text">Thinking...</span>';
       log.appendChild(typingDiv);
       log.scrollTop = log.scrollHeight;
       setOrbState('thinking', 'You: "' + q + '"');
@@ -520,7 +522,7 @@ export function renderEmbedWidgetScript() {
       } catch (_) {
         typingDiv.remove();
         inFlight = false;
-        setOrbState('idle', 'Unable to reach Voxly server.');
+        setOrbState('idle', 'Unable to reach Kural server.');
         if (voiceSessionActive) scheduleNextTurn(600);
       }
     }

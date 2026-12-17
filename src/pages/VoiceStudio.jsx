@@ -185,7 +185,7 @@ export default function VoiceStudio() {
       ...DEFAULT_CUSTOMIZATION,
       welcomeMessage: p.greeting || activeAgent?.greeting || '',
     }));
-    showToast('Reset widget styling to Voxly defaults (click Save changes to apply)');
+    showToast('Reset widget styling to Kural defaults (click Save changes to apply)');
   };
 
   const handleSave = async () => {

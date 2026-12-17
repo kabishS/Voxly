@@ -20,7 +20,7 @@ export function VoxlyLogo({ inverted = false, showAiPill = false, size = 36 }) {
         className="brand-name"
         style={inverted ? { color: 'var(--color-on-primary)' } : undefined}
       >
-        Voxly
+        Kural
       </span>
       {showAiPill && <span className="brand-pill">AI</span>}
     </span>

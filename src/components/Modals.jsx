@@ -626,10 +626,15 @@ export function TestVoiceAgentModal() {
                       border: '1px solid var(--color-outline-faint)',
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 8,
                     }}
                   >
-                    <span className="text-body-sm muted-text">Thinking...</span>
+                    <div className="vox-k-loader" aria-label="AI is thinking">
+                      <span className="vox-k-badge">
+                        <span className="vox-k-ring" />
+                        <span className="vox-k-core">K</span>
+                      </span>
+                      <span className="text-body-sm muted-text">Thinking...</span>
+                    </div>
                   </div>
                 </div>
               )}
@@ -686,7 +691,7 @@ export function TestVoiceAgentModal() {
           className="text-body-sm muted-text"
           style={{ textAlign: 'center', fontSize: 11, paddingTop: 2 }}
         >
-          Powered by Voxly
+          Powered by Kural
         </div>
       </div>
     </Modal>
@@ -1020,7 +1025,7 @@ export function UploadPdfModal() {
           className="text-body-sm muted-text"
           style={{ textAlign: 'center', fontSize: 11, paddingTop: 2 }}
         >
-          Powered by Voxly
+          Powered by Kural
         </div>
       </div>
     </Modal>

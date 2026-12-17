@@ -149,7 +149,7 @@ export default function AuthPage() {
         >
           <div className="flex-between">
             <Link to="/" className="text-label-md primary-text">
-              ← Back to Voxly
+              ← Back to Kural
             </Link>
             <ThemeToggleButton />
           </div>
@@ -296,13 +296,13 @@ export default function AuthPage() {
               {submitting
                 ? 'Preparing workspace...'
                 : isSignup
-                  ? 'Create Voxly workspace'
+                  ? 'Create Kural workspace'
                   : 'Sign in to workspace'}
             </Button>
           </form>
 
           <p className="text-body-sm muted-text" style={{ textAlign: 'center' }}>
-            By continuing, you agree to Voxly&apos;s Terms of Service and Privacy Policy.
+            By continuing, you agree to Kural&apos;s Terms of Service and Privacy Policy.
           </p>
         </div>
       </main>
