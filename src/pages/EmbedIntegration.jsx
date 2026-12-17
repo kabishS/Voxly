@@ -31,7 +31,7 @@ export default function EmbedIntegration() {
 
   const widgetOrigin =
     API_BASE_URL ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://voxly-ub2m.onrender.com');
+    (typeof window !== 'undefined' ? window.location.origin : 'https://kural-vb3e.onrender.com');
   const widgetScriptUrl = `${widgetOrigin}/widget/v2/voice-orb.js`;
 
   const embedSnippet = `<script

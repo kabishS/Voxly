@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: voxly
+    name: kural
     runtime: node
     plan: free
     buildCommand: npm install --include=dev && npm run build && npm run build:admin
@@ -10,11 +10,11 @@ services:
       - key: NODE_ENV
         value: production
       - key: PUBLIC_BASE_URL
-        value: https://voxly-ub2m.onrender.com
+        value: https://kural-vb3e.onrender.com
       - key: FRONTEND_URL
-        value: https://voxly-ub2m.onrender.com
+        value: https://kural-vb3e.onrender.com
       - key: CORS_ORIGINS
-        value: https://voxly-ub2m.onrender.com,https://admin.voxly.com,http://localhost:4000,http://localhost:5173,http://localhost:5174
+        value: https://kural-vb3e.onrender.com,https://admin.voxly.com,http://localhost:4000,http://localhost:5173,http://localhost:5174
       - key: ADMIN_FRONTEND_URL
         value: https://admin.voxly.com
       - key: SUPER_ADMIN_EMAIL

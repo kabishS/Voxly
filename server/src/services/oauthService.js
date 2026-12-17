@@ -306,7 +306,7 @@ export async function findOrCreateOAuthUser({
     piiRedaction: true,
     apiKey: generateApiKey(),
     webhookUrl: '',
-    allowedDomains: ['localhost', 'voxly-ub2m.onrender.com'],
+    allowedDomains: ['localhost', 'kural-vb3e.onrender.com'],
     createdAt: now,
     updatedAt: now,
   };

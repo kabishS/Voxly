@@ -9,7 +9,7 @@ const PROJECT_ROOT = path.resolve(SERVER_ROOT, '..');
 
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env') });
 
-const PROD_RENDER_URL = 'https://voxly-ub2m.onrender.com';
+const PROD_RENDER_URL = 'https://kural-vb3e.onrender.com';
 const RENDER_URL = (process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
 const ADMIN_URL = (process.env.ADMIN_FRONTEND_URL || '').replace(/\/$/, '');
 const IS_PROD = process.env.NODE_ENV === 'production';

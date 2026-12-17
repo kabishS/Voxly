@@ -89,7 +89,7 @@ export default function Settings() {
   const buildEmbedScript = (agent) => {
     const origin =
       API_BASE_URL ||
-      (typeof window !== 'undefined' ? window.location.origin : 'https://voxly-ub2m.onrender.com');
+      (typeof window !== 'undefined' ? window.location.origin : 'https://kural-vb3e.onrender.com');
     const shortId = formatEmbedAgentId(agent?.id);
     return `<script\n  src="${origin}/widget/v2/voice-orb.js"\n  data-agent-id="${shortId}"\n  data-api-key="${agent?.agentApiKey || ''}"\n  async\n></script>`;
   };
@@ -377,7 +377,7 @@ export default function Settings() {
         className="text-body-sm muted-text"
         style={{ textAlign: 'center', paddingTop: 4, paddingBottom: 8 }}
       >
-        v.0.10
+        v.0.11
       </div>
 
       {/* Rotate Key Confirmation */}
