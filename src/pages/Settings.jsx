@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Copy, Eye, EyeOff, KeyRound } from 'lucide-react';
+import { Check, Copy, Download, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
+import { API_BASE_URL } from '../services/api';
 import { AppShell } from '../components/AppShell';
 import { Badge, Button, SwitchToggle } from '../components/Buttons';
 import { Modal } from '../components/Modals';
@@ -74,6 +75,52 @@ export default function Settings() {
     setCopiedAgentId(agent.id);
     showToast(`Copied API key for ${agent.name}`);
     setTimeout(() => setCopiedAgentId(''), 1600);
+  };
+
+  const formatEmbedAgentId = (rawId) => {
+    if (!rawId) return '';
+    const parts = String(rawId).split('_');
+    if (parts.length >= 3 && parts[0] === 'agt') {
+      return `agt_${parts[parts.length - 1]}`;
+    }
+    return rawId;
+  };
+
+  const buildEmbedScript = (agent) => {
+    const origin =
+      API_BASE_URL ||
+      (typeof window !== 'undefined' ? window.location.origin : 'https://voxly-ub2m.onrender.com');
+    const shortId = formatEmbedAgentId(agent?.id);
+    return `<script\n  src="${origin}/widget/v2/voice-orb.js"\n  data-agent-id="${shortId}"\n  data-api-key="${agent?.agentApiKey || ''}"\n  async\n></script>`;
+  };
+
+  const handleDownloadAgentTxt = (agentList, fileName) => {
+    const list = Array.isArray(agentList) ? agentList : [agentList].filter(Boolean);
+    if (list.length === 0) return;
+    const content = list
+      .map(
+        (agent) =>
+          `Agent Name: ${agent.name}\n` +
+          `Agent ID: ${formatEmbedAgentId(agent.id)}\n` +
+          `API Key: ${agent.agentApiKey || ''}\n` +
+          `Status: ${agent.status || 'Active'}\n\n` +
+          `${buildEmbedScript(agent)}`
+      )
+      .join('\n\n----------------------------------------\n\n');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName || 'voxly-agents-embed-keys.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(
+      list.length === 1
+        ? `Downloaded TXT for ${list[0].name}`
+        : `Downloaded TXT for all ${list.length} agents`
+    );
   };
 
   const handleConfirmDelete = async (e) => {
@@ -204,13 +251,25 @@ export default function Settings() {
 
       {/* API & Webhooks */}
       <section className="vox-card stack-md">
-        <div className="stack-xs">
-          <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-            Agent API keys &amp; webhook endpoint
-          </h2>
-          <p className="text-body-sm muted-text">
-            Each Voice Agent has its own unique API key embedded in Embed &amp; install.
-          </p>
+        <div className="flex-between flex-wrap" style={{ gap: 10 }}>
+          <div className="stack-xs">
+            <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
+              Agent API keys &amp; webhook endpoint
+            </h2>
+            <p className="text-body-sm muted-text">
+              Each Voice Agent has its own unique API key embedded in Embed &amp; install.
+            </p>
+          </div>
+          {agents.length > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => handleDownloadAgentTxt(agents, 'voxly-all-agents-embed.txt')}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Save all API keys</span>
+            </Button>
+          )}
         </div>
 
         {agents.length === 0 ? (
@@ -252,6 +311,20 @@ export default function Settings() {
                     <Button variant="secondary" size="sm" onClick={() => handleCopyAgentKey(agent)}>
                       {copiedAgentId === agent.id ? <Check size={14} /> : <Copy size={14} />}
                       <span>{copiedAgentId === agent.id ? 'Copied' : 'Copy'}</span>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const slug = String(agent.name || 'agent')
+                          .toLowerCase()
+                          .replace(/[^a-z0-9]+/g, '-')
+                          .replace(/^-|-$/g, '');
+                        handleDownloadAgentTxt([agent], `${slug || 'voxly-agent'}-embed.txt`);
+                      }}
+                    >
+                      <Download size={14} aria-hidden="true" />
+                      <span>Save API key</span>
                     </Button>
                     <Button variant="secondary" size="sm" onClick={() => setRotateTarget(agent)}>
                       <KeyRound size={14} aria-hidden="true" />
@@ -304,7 +377,7 @@ export default function Settings() {
         className="text-body-sm muted-text"
         style={{ textAlign: 'center', paddingTop: 4, paddingBottom: 8 }}
       >
-        v.0.08
+        v.0.09
       </div>
 
       {/* Rotate Key Confirmation */}

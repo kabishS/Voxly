@@ -19,6 +19,16 @@ export default function EmbedIntegration() {
 
   const agent = agents.find((a) => a.id === selectedId) || agents[0];
 
+  const formatEmbedAgentId = (rawId) => {
+    if (!rawId) return 'YOUR_AGENT_ID';
+    const parts = String(rawId).split('_');
+    if (parts.length >= 3 && parts[0] === 'agt') {
+      return `agt_${parts[parts.length - 1]}`;
+    }
+    return rawId;
+  };
+  const displayAgentId = formatEmbedAgentId(agent?.id);
+
   const widgetOrigin =
     API_BASE_URL ||
     (typeof window !== 'undefined' ? window.location.origin : 'https://voxly-ub2m.onrender.com');
@@ -26,7 +36,7 @@ export default function EmbedIntegration() {
 
   const embedSnippet = `<script
   src="${widgetScriptUrl}"
-  data-agent-id="${agent?.id || 'YOUR_AGENT_ID'}"
+  data-agent-id="${displayAgentId}"
   data-api-key="vx_agt_xxxxxxxxxxxxxx"
   async
 ></script>`;
@@ -114,7 +124,7 @@ export default function RootLayout({ children }) {
         {children}
         <Script
           src="${widgetScriptUrl}"
-          data-agent-id="${agent?.id || 'YOUR_AGENT_ID'}"
+          data-agent-id="${displayAgentId}"
           data-api-key="vx_agt_xxxxxxxxxxxxxx"
           strategy="afterInteractive"
         />

@@ -13,12 +13,17 @@ export async function resolvePublicAgent(identifier, req = null) {
   if (headerKey && (!identifier || identifier === 'by-key')) {
     agent = await localStore.findOne('agents', (a) => a.agentApiKey === headerKey);
   } else {
+    const shortSuffix =
+      typeof identifier === 'string' && /^agt_[^_]+$/.test(identifier)
+        ? `_${identifier.slice(4)}`
+        : null;
     agent = await localStore.findOne(
       'agents',
       (a) =>
         a.publicWidgetId === identifier ||
         a.id === identifier ||
-        a.agentApiKey === identifier
+        a.agentApiKey === identifier ||
+        (shortSuffix && typeof a.id === 'string' && a.id.startsWith('agt_') && a.id.endsWith(shortSuffix))
     );
   }
 

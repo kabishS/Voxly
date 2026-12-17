@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   AudioLines,
   CheckCircle2,
+  ChevronDown,
   Code2,
   Lock,
   Menu,
@@ -30,6 +31,7 @@ export default function LandingPage() {
   const [contactOpen, setContactOpen] = useState(false);
   const [customPlanOpen, setCustomPlanOpen] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState(null);
+  const [openFaqIndex, setOpenFaqIndex] = useState(0);
   const [infoModal, setInfoModal] = useState(null);
   const [contactForm, setContactForm] = useState({ name: '', email: '', company: '', notes: '' });
   const [contactError, setContactError] = useState('');
@@ -112,6 +114,9 @@ export default function LandingPage() {
             <a href="#reviews" className="text-label-lg muted-text">
               Reviews
             </a>
+            <a href="#faq" className="text-label-lg muted-text">
+              FAQ
+            </a>
             <a href="#docs" className="text-label-lg muted-text">
               Embed docs
             </a>
@@ -160,6 +165,9 @@ export default function LandingPage() {
           </a>
           <a href="#reviews" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
             Reviews
+          </a>
+          <a href="#faq" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
+            FAQ
           </a>
           <a href="#docs" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
             Embed docs
@@ -734,6 +742,115 @@ export default function LandingPage() {
             </p>
           </div>
         </section>
+
+        {/* FAQ Section */}
+        <section id="faq" className="site-container landing-section" style={{ paddingTop: 16 }}>
+          <div className="stack-lg">
+            <div className="stack-xs">
+              <h2 className="text-headline-md" style={{ color: 'var(--color-on-surface)' }}>
+                Frequently Asked Questions
+              </h2>
+              <p className="text-body-md muted-text">
+                Everything you need to know about creating, customizing, and embedding Voxly AI Voice Agents.
+              </p>
+            </div>
+
+            <div className="stack-sm">
+              {[
+                {
+                  q: '1. What is Voxly?',
+                  a: 'Voxly is a no-code AI Voice & Chat Support platform that turns your business documents, website URLs, and guides into a live multilingual voice and chat assistant for your website.',
+                },
+                {
+                  q: '2. How does Voxly work?',
+                  a: 'Upload your Knowledge Base content, customize your Voice Agent in AI Voice Studio, and embed one <script> tag on your website. When visitors speak or type, Voxly retrieves relevant answers from your data and replies in real time.',
+                },
+                {
+                  q: '3. How can I create an AI Voice Agent?',
+                  a: 'Sign up for a workspace, open AI Voice agents, click Create voice agent, pick a neural voice, language, and AI behavior prompt, and save your agent.',
+                },
+                {
+                  q: '4. Can I integrate Voxly into my website?',
+                  a: 'Yes. Every Voice Agent generates a universal embed snippet in Embed & install that works on HTML websites, React, Next.js, Vue, Angular, WordPress, Shopify, Webflow, GitHub Pages, Netlify, Vercel, and localhost.',
+                },
+                {
+                  q: '5. Do I need coding knowledge to use Voxly?',
+                  a: 'No coding knowledge is required. You can manage voices, colors, logos, Knowledge Base files, and allowed domains visually from the dashboard and paste a single snippet before </body>.',
+                },
+                {
+                  q: '6. What types of documents can I upload?',
+                  a: 'Voxly supports PDFs, CSV files, Excel spreadsheets (.xlsx/.xls), website URLs, and direct text input feeds.',
+                },
+                {
+                  q: '7. Does Voxly support multiple AI Voice Agents?',
+                  a: 'Yes. Depending on your active plan or Custom Plan configuration, you can create and manage multiple Voice Agents with separate voices, Knowledge Bases, and API keys.',
+                },
+                {
+                  q: '8. How does Voxly calculate AI token usage?',
+                  a: 'AI token usage is calculated from the visitor prompt, retrieved Knowledge Base excerpts, and generated AI response for each voice or chat interaction, tracked in your dashboard and Analytics.',
+                },
+                {
+                  q: '9. Can I customize my AI Voice Agent?',
+                  a: 'Yes. In AI Voice Studio, you can edit the agent name, voice model, speaking speed, pitch, AI behavior prompt, primary/background/text/mic colors, company logo, widget launcher icon, screen position, and welcome message.',
+                },
+                {
+                  q: '10. Is my business data secure with Voxly?',
+                  a: 'Yes. Voxly enforces workspace-level tenant isolation, Allowed Domains protection for public embeds, server-side secret key handling, and configurable transcript retention and PII redaction settings.',
+                },
+              ].map((item, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div
+                    key={item.q}
+                    className="vox-card"
+                    style={{ padding: '16px 20px', gap: 0 }}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaqIndex((prev) => (prev === idx ? -1 : idx))}
+                      style={{
+                        width: '100%',
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        color: 'var(--color-on-surface)',
+                      }}
+                    >
+                      <span className="text-title-md" style={{ fontWeight: 600 }}>
+                        {item.q}
+                      </span>
+                      <ChevronDown
+                        size={18}
+                        aria-hidden="true"
+                        style={{
+                          flexShrink: 0,
+                          color: 'var(--color-on-surface-muted)',
+                          transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                          transition: 'transform 0.2s ease',
+                        }}
+                      />
+                    </button>
+                    {isOpen && (
+                      <p
+                        className="text-body-md muted-text"
+                        style={{ marginTop: 10, lineHeight: 1.6 }}
+                      >
+                        {item.a}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Footer */}
@@ -761,6 +878,7 @@ export default function LandingPage() {
               <a href="#features" className="text-body-sm muted-text">Voice engine</a>
               <a href="#pricing" className="text-body-sm muted-text">Pricing</a>
               <a href="#reviews" className="text-body-sm muted-text">Customer reviews</a>
+              <a href="#faq" className="text-body-sm muted-text">FAQ</a>
             </div>
 
             <div className="stack-xs">
@@ -845,7 +963,7 @@ export default function LandingPage() {
               © 2026 Voxly Inc. All rights reserved.
             </span>
             <span className="text-body-sm muted-text">
-              v.0.08
+              v.0.09
             </span>
           </div>
         </div>

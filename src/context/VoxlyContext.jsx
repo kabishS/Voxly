@@ -229,7 +229,7 @@ export function VoxlyProvider({ children }) {
       }
 
       const newAgent = {
-        id: `agt_${slug}_${Math.random().toString(16).slice(2, 8)}`,
+        id: `agt_${Math.floor(10000000 + Math.random() * 90000000)}`,
         ...agentBody,
       };
       setAgents((prev) => [newAgent, ...prev]);

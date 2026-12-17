@@ -57,16 +57,15 @@ export async function createAgent(req, res) {
   }
 
   const fields = validateAgentCreate(req.body);
-  const slug =
-    fields.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_|_$/g, '')
-      .slice(0, 10) || 'agent';
+  const existingIds = new Set(existingAgents.map((a) => a.id));
+  let agentId = `agt_${crypto.randomInt(10000000, 100000000)}`;
+  while (existingIds.has(agentId)) {
+    agentId = `agt_${crypto.randomInt(10000000, 100000000)}`;
+  }
 
   const now = new Date().toISOString();
   const agent = {
-    id: `agt_${slug}_${crypto.randomBytes(4).toString('hex')}`,
+    id: agentId,
     businessId: req.business.businessId,
     publicWidgetId: `pub_${crypto.randomBytes(8).toString('hex')}`,
     agentApiKey: generateAgentApiKey(),
