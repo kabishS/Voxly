@@ -2,6 +2,7 @@ import { env } from '../config/env.js';
 import {
   clearSuperAdminCookie,
   deleteBusinessAccount,
+  getSuperAdminAnalytics,
   getSystemUpdateStatus,
   listRegisteredBusinesses,
   setSuperAdminCookie,
@@ -57,6 +58,12 @@ export async function getRegisteredBusinesses(req, res) {
     totalCount: businesses.length,
     updatedAt: new Date().toISOString(),
   });
+}
+
+export async function getAnalytics(req, res) {
+  const range = String(req.query?.range || 'week').trim().toLowerCase();
+  const analytics = await getSuperAdminAnalytics(range);
+  res.status(200).json(analytics);
 }
 
 export async function getAdminSystemUpdate(_req, res) {

@@ -15,6 +15,11 @@ router.get(
   requireSuperAdmin,
   asyncHandler(superAdminController.getRegisteredBusinesses)
 );
+router.get(
+  '/analytics',
+  requireSuperAdmin,
+  asyncHandler(superAdminController.getAnalytics)
+);
 router.post(
   '/businesses/:businessId/status',
   requireSuperAdmin,

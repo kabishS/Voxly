@@ -696,7 +696,8 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   assert.ok('totalAiTokensUsed' in saBizData.businesses[0]);
   assert.ok('aiAgentsCount' in saBizData.businesses[0]);
 
-  const targetBiz = saBizData.businesses[0];
+  const targetBiz =
+    saBizData.businesses.find((b) => b.email === 'google.user@acme.io') || saBizData.businesses[0];
   const saSearchRes = await fetch(
     `${baseUrl}/api/super-admin/businesses?search=${encodeURIComponent(targetBiz.email || targetBiz.businessName)}`,
     { headers: { Cookie: saCookie } }
@@ -705,6 +706,14 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   const saSearchData = await saSearchRes.json();
   assert.ok(saSearchData.businesses.length >= 1);
   assert.equal(saSearchData.businesses[0].businessId, targetBiz.businessId);
+
+  const saAnalyticsRes = await fetch(`${baseUrl}/api/super-admin/analytics?range=week`, {
+    headers: { Cookie: saCookie },
+  });
+  assert.equal(saAnalyticsRes.status, 200);
+  const saAnalyticsData = await saAnalyticsRes.json();
+  assert.equal(saAnalyticsData.range, 'week');
+  assert.equal(saAnalyticsData.series.length, 7);
 
   // 16. Super Admin Scheduled System Update (IST)
   const istFuture = new Date(Date.now() + 5.5 * 60 * 60 * 1000 + 10 * 60 * 1000)

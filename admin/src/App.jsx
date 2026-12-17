@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Ban,
+  BarChart3,
   Building2,
   CheckCircle2,
   Clock,
@@ -66,6 +67,11 @@ export default function App() {
   const [loadingRows, setLoadingRows] = useState(false);
   const [fetchError, setFetchError] = useState('');
 
+  const [analyticsRange, setAnalyticsRange] = useState('week');
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState('');
+
   const [updateStatus, setUpdateStatus] = useState(null);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [liveServerNowMs, setLiveServerNowMs] = useState(() => Date.now());
@@ -98,6 +104,24 @@ export default function App() {
       return status;
     } catch {
       return null;
+    }
+  }, []);
+
+  const fetchAnalytics = useCallback(async (range = 'week') => {
+    setAnalyticsLoading(true);
+    setAnalyticsError('');
+    try {
+      const data = await superAdminApi.getAnalytics(range);
+      setAnalyticsData(data);
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        setStoredToken('');
+        setAdmin(null);
+      } else {
+        setAnalyticsError(err.message || 'Failed to load analytics.');
+      }
+    } finally {
+      setAnalyticsLoading(false);
     }
   }, []);
 
@@ -166,7 +190,16 @@ export default function App() {
       setUpdateMessage('');
       fetchUpdateStatus(true);
     }
+    if (tab === 'analytics') {
+      fetchAnalytics(analyticsRange);
+    }
   };
+
+  useEffect(() => {
+    if (admin && activeTab === 'analytics') {
+      fetchAnalytics(analyticsRange);
+    }
+  }, [admin, activeTab, analyticsRange, fetchAnalytics]);
 
   const openManageModal = (biz) => {
     setManageBiz(biz);
@@ -363,9 +396,11 @@ export default function App() {
   const pageTitle =
     activeTab === 'businesses'
       ? 'Registered Businesses'
-      : activeTab === 'update'
-        ? 'Application Update (IST)'
-        : 'Super Admin Settings';
+      : activeTab === 'analytics'
+        ? 'Subscription Analytics'
+        : activeTab === 'update'
+          ? 'Application Update (IST)'
+          : 'Super Admin Settings';
 
   return (
     <div className="sa-shell">
@@ -404,6 +439,17 @@ export default function App() {
                 <span>Businesses</span>
               </span>
               <span className="mono" style={{ fontSize: 12 }}>{businesses.length}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`sa-nav-item ${activeTab === 'analytics' ? 'is-active' : ''}`}
+              onClick={() => handleSelectTab('analytics')}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                <BarChart3 size={17} aria-hidden="true" />
+                <span>Analytics</span>
+              </span>
             </button>
 
             <button
@@ -568,6 +614,248 @@ export default function App() {
             </section>
           )}
 
+          {activeTab === 'analytics' && (
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="panel">
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <div>
+                    <h1 style={{ margin: 0, fontSize: 20 }}>Subscription &amp; User Growth</h1>
+                    <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
+                      Track user signups, active subscriptions, and revenue by week, month, or year.
+                    </p>
+                  </div>
+                  <div style={{ display: 'inline-flex', gap: 6, padding: 4, borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                    {[
+                      { id: 'week', label: 'Week' },
+                      { id: 'month', label: 'Month' },
+                      { id: 'year', label: 'Year' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`btn ${analyticsRange === opt.id ? 'btn-primary' : 'btn-secondary'}`}
+                        style={{ padding: '6px 14px', fontSize: 13 }}
+                        onClick={() => setAnalyticsRange(opt.id)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {analyticsError && (
+                  <div className="error-box" role="alert">
+                    {analyticsError}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                    gap: 12,
+                  }}
+                >
+                  {[
+                    {
+                      label: 'Total Accounts',
+                      value: analyticsData?.summary?.totalBusinesses ?? 0,
+                    },
+                    {
+                      label: 'Paid Subscriptions',
+                      value: analyticsData?.summary?.paidSubscriptions ?? 0,
+                    },
+                    {
+                      label: 'Free Accounts',
+                      value: analyticsData?.summary?.freeAccounts ?? 0,
+                    },
+                    {
+                      label: `Revenue (${analyticsRange})`,
+                      value: `₹${Number(analyticsData?.summary?.rangeRevenueInr || 0).toLocaleString('en-IN')}`,
+                    },
+                  ].map((kpi) => (
+                    <div
+                      key={kpi.label}
+                      style={{
+                        padding: 14,
+                        borderRadius: 12,
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface)',
+                      }}
+                    >
+                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>{kpi.label}</div>
+                      <strong className="mono" style={{ fontSize: 22, display: 'block', marginTop: 4 }}>
+                        {kpi.value}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                  gap: 16,
+                }}
+              >
+                {/* Subscription & Signups Bar Chart */}
+                <div className="panel">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div>
+                      <strong style={{ fontSize: 15 }}>Subscriptions &amp; Signups ({analyticsRange})</strong>
+                      <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
+                        Paid subscriptions vs. total new accounts
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 12, fontSize: 12 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--primary)' }} />
+                        Subscriptions
+                      </span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ width: 10, height: 10, borderRadius: 3, background: '#38bdf8' }} />
+                        Signups
+                      </span>
+                    </div>
+                  </div>
+
+                  {analyticsLoading ? (
+                    <div style={{ padding: '36px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
+                      Loading chart...
+                    </div>
+                  ) : (
+                    (() => {
+                      const series = analyticsData?.series || [];
+                      const maxVal = Math.max(
+                        1,
+                        ...series.map((s) => Math.max(s.subscriptions || 0, s.signups || 0))
+                      );
+                      return (
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: `repeat(${Math.max(series.length, 1)}, minmax(0, 1fr))`,
+                            gap: 10,
+                            alignItems: 'end',
+                            height: 210,
+                            paddingTop: 18,
+                            borderBottom: '1px solid var(--border)',
+                            paddingBottom: 8,
+                          }}
+                        >
+                          {series.map((pt) => {
+                            const subH = Math.max(pt.subscriptions > 0 ? 12 : 4, Math.round((pt.subscriptions / maxVal) * 145));
+                            const sigH = Math.max(pt.signups > 0 ? 12 : 4, Math.round((pt.signups / maxVal) * 145));
+                            return (
+                              <div
+                                key={pt.label}
+                                title={`${pt.label}: ${pt.subscriptions} subscriptions, ${pt.signups} signups, ₹${pt.revenueInr}`}
+                                style={{
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  justifyContent: 'flex-end',
+                                  height: '100%',
+                                  gap: 6,
+                                }}
+                              >
+                                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 150 }}>
+                                  <div
+                                    style={{
+                                      width: 12,
+                                      height: subH,
+                                      borderRadius: '4px 4px 0 0',
+                                      background: 'var(--primary)',
+                                      transition: 'height 0.25s ease',
+                                    }}
+                                  />
+                                  <div
+                                    style={{
+                                      width: 12,
+                                      height: sigH,
+                                      borderRadius: '4px 4px 0 0',
+                                      background: '#38bdf8',
+                                      transition: 'height 0.25s ease',
+                                    }}
+                                  />
+                                </div>
+                                <span
+                                  className="mono"
+                                  style={{
+                                    fontSize: 10.5,
+                                    color: 'var(--muted)',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    maxWidth: '100%',
+                                  }}
+                                >
+                                  {pt.label}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()
+                  )}
+                </div>
+
+                {/* Plan Distribution Graph */}
+                <div className="panel">
+                  <div>
+                    <strong style={{ fontSize: 15 }}>Active Plan Distribution</strong>
+                    <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 2 }}>
+                      Breakdown of registered businesses by subscription tier
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 6 }}>
+                    {(analyticsData?.planBreakdown || []).map((item) => {
+                      const planColors = {
+                        Free: '#64748b',
+                        Starter: '#0ea5e9',
+                        Growth: '#0037b0',
+                        Business: '#f59e0b',
+                        Custom: '#8b5cf6',
+                      };
+                      const barColor = planColors[item.plan] || 'var(--primary)';
+                      return (
+                        <div key={item.plan} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                            <strong>{item.plan}</strong>
+                            <span className="mono" style={{ color: 'var(--muted)' }}>
+                              {item.count} ({item.pct}%)
+                            </span>
+                          </div>
+                          <div
+                            style={{
+                              height: 10,
+                              borderRadius: 999,
+                              background: 'var(--surface)',
+                              border: '1px solid var(--border)',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: `${item.pct}%`,
+                                height: '100%',
+                                borderRadius: 999,
+                                background: barColor,
+                                transition: 'width 0.3s ease',
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
           {activeTab === 'update' && (
             <section className="panel" style={{ maxWidth: 620 }}>
               <div>
@@ -705,7 +993,7 @@ export default function App() {
                   <LogOut size={15} aria-hidden="true" />
                   <span>Sign out</span>
                 </button>
-                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.11</span>
+                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.12</span>
               </div>
             </section>
           )}

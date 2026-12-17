@@ -57,6 +57,8 @@ export const superAdminApi = {
     const qs = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
     return request(`/api/super-admin/businesses${qs}`);
   },
+  getAnalytics: (range = 'week') =>
+    request(`/api/super-admin/analytics?range=${encodeURIComponent(range)}`),
   updateBusinessStatus: (businessId, payload) =>
     request(`/api/super-admin/businesses/${encodeURIComponent(businessId)}/status`, {
       method: 'POST',

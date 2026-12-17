@@ -154,7 +154,7 @@ export async function listRegisteredBusinesses(search = '') {
   }
 
   const sorted = [...businesses].sort(
-    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+    (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
   );
 
   const q = String(search || '').trim().toLowerCase();
@@ -444,4 +444,127 @@ export async function stopSystemUpdate() {
     });
   }
   return getSystemUpdateStatus();
+}
+
+export async function getSuperAdminAnalytics(rawRange = 'week') {
+  const range = ['week', 'month', 'year'].includes(rawRange) ? rawRange : 'week';
+  const [businesses, payments] = await Promise.all([
+    localStore.readAll('businesses'),
+    localStore.readAll('payments'),
+  ]);
+
+  const now = new Date();
+  const buckets = [];
+
+  if (range === 'week') {
+    for (let i = 6; i >= 0; i -= 1) {
+      const start = new Date(now);
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - i);
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+      buckets.push({
+        label: start.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' }),
+        startMs: start.getTime(),
+        endMs: end.getTime(),
+        subscriptions: 0,
+        signups: 0,
+        revenueInr: 0,
+      });
+    }
+  } else if (range === 'month') {
+    for (let i = 5; i >= 0; i -= 1) {
+      const end = new Date(now);
+      end.setHours(23, 59, 59, 999);
+      end.setDate(end.getDate() - i * 5);
+      const start = new Date(end);
+      start.setDate(start.getDate() - 4);
+      start.setHours(0, 0, 0, 0);
+      buckets.push({
+        label: `${start.getDate()} ${start.toLocaleDateString('en-IN', { month: 'short' })}`,
+        startMs: start.getTime(),
+        endMs: end.getTime() + 1,
+        subscriptions: 0,
+        signups: 0,
+        revenueInr: 0,
+      });
+    }
+  } else {
+    for (let i = 11; i >= 0; i -= 1) {
+      const start = new Date(now.getFullYear(), now.getMonth() - i, 1, 0, 0, 0, 0);
+      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1, 0, 0, 0, 0);
+      buckets.push({
+        label: start.toLocaleDateString('en-IN', { month: 'short' }),
+        startMs: start.getTime(),
+        endMs: end.getTime(),
+        subscriptions: 0,
+        signups: 0,
+        revenueInr: 0,
+      });
+    }
+  }
+
+  for (const biz of businesses) {
+    const createdMs = new Date(biz.createdAt || 0).getTime();
+    const bucket = buckets.find((b) => createdMs >= b.startMs && createdMs < b.endMs);
+    if (bucket) {
+      bucket.signups += 1;
+      if ((biz.plan || 'Free') !== 'Free') {
+        bucket.subscriptions += 1;
+      }
+    }
+  }
+
+  let totalRevenueInr = 0;
+  for (const p of payments) {
+    if (p.status !== 'captured' && p.status !== 'verified' && p.status !== 'paid') continue;
+    const amt = Number(p.amountInr || 0);
+    totalRevenueInr += amt;
+    const paidMs = new Date(p.verifiedAt || p.createdAt || 0).getTime();
+    const bucket = buckets.find((b) => paidMs >= b.startMs && paidMs < b.endMs);
+    if (bucket) {
+      bucket.revenueInr += amt;
+      bucket.subscriptions += 1;
+    }
+  }
+
+  const planCounts = { Free: 0, Starter: 0, Growth: 0, Business: 0, Custom: 0 };
+  for (const biz of businesses) {
+    const plan = biz.plan || 'Free';
+    if (planCounts[plan] !== undefined) {
+      planCounts[plan] += 1;
+    } else {
+      planCounts.Custom += 1;
+    }
+  }
+
+  const totalBusinesses = businesses.length;
+  const freeAccounts = planCounts.Free;
+  const paidSubscriptions = totalBusinesses - freeAccounts;
+  const planBreakdown = Object.entries(planCounts).map(([plan, count]) => ({
+    plan,
+    count,
+    pct: totalBusinesses > 0 ? Math.round((count / totalBusinesses) * 100) : 0,
+  }));
+
+  return {
+    range,
+    summary: {
+      totalBusinesses,
+      paidSubscriptions,
+      freeAccounts,
+      totalRevenueInr,
+      rangeSubscriptions: buckets.reduce((sum, b) => sum + b.subscriptions, 0),
+      rangeSignups: buckets.reduce((sum, b) => sum + b.signups, 0),
+      rangeRevenueInr: buckets.reduce((sum, b) => sum + b.revenueInr, 0),
+    },
+    series: buckets.map(({ label, subscriptions, signups, revenueInr }) => ({
+      label,
+      subscriptions,
+      signups,
+      revenueInr,
+    })),
+    planBreakdown,
+    updatedAt: new Date().toISOString(),
+  };
 }
