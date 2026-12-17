@@ -33,12 +33,10 @@ services:
         sync: false
       - key: RAZORPAY_KEY_SECRET
         sync: false
-      - key: SUPABASE_URL
+      - key: MONGODB_URI
         sync: false
-      - key: SUPABASE_KEY
-        sync: false
-      - key: SUPABASE_STORAGE_BUCKET
-        value: voxly-uploads
+      - key: MONGODB_DB_NAME
+        value: kural
       - key: CUSTOM_RATE_BASE_INR
         value: "199"
       - key: CUSTOM_RATE_PER_AGENT_INR

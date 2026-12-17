@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { Readable } from 'node:stream';
+import { GridFSBucket, MongoClient } from 'mongodb';
 import { env } from '../config/env.js';
 
 const COLLECTIONS = [
@@ -17,17 +19,21 @@ const COLLECTIONS = [
   'systemSettings',
 ];
 
-class SupabaseStore {
+class MongoStore {
   constructor() {
     this.memoryMode = false;
     this.memoryFiles = new Map();
     this.cache = new Map();
     this.writeQueues = new Map();
     this.initialized = false;
+    this.initPromise = null;
+    this.client = null;
+    this.db = null;
+    this.bucket = null;
   }
 
   get storageMode() {
-    return this.memoryMode ? 'memory-test' : 'supabase';
+    return this.memoryMode ? 'memory-test' : 'mongodb';
   }
 
   enableMemoryMode() {
@@ -36,6 +42,10 @@ class SupabaseStore {
     this.cache = new Map();
     this.writeQueues = new Map();
     this.initialized = false;
+    this.initPromise = null;
+    this.client = null;
+    this.db = null;
+    this.bucket = null;
   }
 
   _recordId(record) {
@@ -54,128 +64,84 @@ class SupabaseStore {
   }
 
   _assertConfigured() {
-    if (!env.supabaseUrl || !env.supabaseKey) {
+    if (!env.mongodbUri) {
       throw new Error(
-        'Supabase is not configured. Set SUPABASE_URL and SUPABASE_KEY in .env or Render Environment.'
+        'MongoDB is not configured. Set MONGODB_URI in .env or Render Environment.'
       );
     }
   }
 
-  async _supabaseRequest(pathname, { method = 'GET', headers = {}, body, rawResponse = false } = {}) {
-    this._assertConfigured();
-    const url = `${env.supabaseUrl}${pathname}`;
-    let lastErr;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12000);
-      try {
-        const res = await fetch(url, {
-          method,
-          headers: {
-            apikey: env.supabaseKey,
-            Authorization: `Bearer ${env.supabaseKey}`,
-            ...headers,
-          },
-          body,
-          signal: controller.signal,
-        });
-
-        if (rawResponse) return res;
-        if (!res.ok) {
-          const text = await res.text().catch(() => '');
-          throw new Error(`Supabase ${method} ${pathname} failed (${res.status}): ${text.slice(0, 220)}`);
-        }
-        const contentType = res.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          return res.json();
-        }
-        return null;
-      } catch (err) {
-        lastErr = err;
-        const msg = String(err?.message || '');
-        const isTransient =
-          err?.name === 'AbortError' ||
-          msg.includes('fetch failed') ||
-          msg.includes('ECONNRESET') ||
-          msg.includes('ETIMEDOUT');
-        if (!isTransient || attempt === 2) {
-          throw err;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-    throw lastErr;
-  }
-
-  async _supabaseUpsert(collection, records) {
+  async _mongoUpsert(collection, records) {
     if (!records || records.length === 0) return;
-    const chunkSize = 200;
-    for (let i = 0; i < records.length; i += chunkSize) {
-      const slice = records.slice(i, i + chunkSize).map((item) => ({
-        collection,
-        record_id: this._recordId(item),
-        business_id: item?.businessId ? String(item.businessId) : null,
-        data: item,
-      }));
-      await this._supabaseRequest('/rest/v1/voxly_records?on_conflict=collection,record_id', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=minimal',
+    const col = this.db.collection(collection);
+    const ops = records.map((item) => {
+      const id = this._recordId(item);
+      const doc = structuredClone(item);
+      delete doc._id;
+      return {
+        replaceOne: {
+          filter: { _id: id },
+          replacement: { ...doc, _id: id },
+          upsert: true,
         },
-        body: JSON.stringify(slice),
-      });
+      };
+    });
+    const chunkSize = 200;
+    for (let i = 0; i < ops.length; i += chunkSize) {
+      await col.bulkWrite(ops.slice(i, i + chunkSize), { ordered: false });
     }
   }
 
-  async _supabaseDeleteIds(collection, recordIds) {
+  async _mongoDeleteIds(collection, recordIds) {
     if (!recordIds || recordIds.length === 0) return;
-    const chunkSize = 100;
-    for (let i = 0; i < recordIds.length; i += chunkSize) {
-      const slice = recordIds.slice(i, i + chunkSize);
-      const inList = slice.map((id) => `"${String(id).replace(/"/g, '')}"`).join(',');
-      await this._supabaseRequest(
-        `/rest/v1/voxly_records?collection=eq.${encodeURIComponent(collection)}&record_id=in.(${encodeURIComponent(inList)})`,
-        {
-          method: 'DELETE',
-          headers: { Prefer: 'return=minimal' },
-        }
-      );
-    }
+    const col = this.db.collection(collection);
+    await col.deleteMany({ _id: { $in: recordIds } });
   }
 
   async init() {
     if (this.initialized) return;
+    if (this.initPromise) return this.initPromise;
 
-    for (const name of COLLECTIONS) {
-      this.cache.set(name, []);
-    }
-
-    if (this.memoryMode) {
-      this.initialized = true;
-      return;
-    }
-
-    this._assertConfigured();
-    const pageSize = 1000;
-    let offset = 0;
-    while (true) {
-      const rows = await this._supabaseRequest(
-        `/rest/v1/voxly_records?select=collection,record_id,data&order=created_at.asc&limit=${pageSize}&offset=${offset}`
-      );
-      if (!Array.isArray(rows) || rows.length === 0) break;
-      for (const row of rows) {
-        if (COLLECTIONS.includes(row.collection) && row.data) {
-          this.cache.get(row.collection).push(row.data);
-        }
+    this.initPromise = (async () => {
+      for (const name of COLLECTIONS) {
+        this.cache.set(name, []);
       }
-      if (rows.length < pageSize) break;
-      offset += pageSize;
-    }
 
-    this.initialized = true;
+      if (this.memoryMode) {
+        this.initialized = true;
+        return;
+      }
+
+      this._assertConfigured();
+      if (!this.client) {
+        this.client = new MongoClient(env.mongodbUri, {
+          serverSelectionTimeoutMS: 12000,
+        });
+        await this.client.connect();
+        this.db = this.client.db(env.mongodbDbName || 'kural');
+        this.bucket = new GridFSBucket(this.db, { bucketName: 'kural_uploads' });
+      }
+
+      await Promise.all(
+        COLLECTIONS.map(async (name) => {
+          const docs = await this.db.collection(name).find({}).toArray();
+          const cleaned = docs.map((doc) => {
+            const copy = { ...doc };
+            delete copy._id;
+            return copy;
+          });
+          this.cache.set(name, cleaned);
+        })
+      );
+
+      this.initialized = true;
+    })();
+
+    try {
+      await this.initPromise;
+    } finally {
+      this.initPromise = null;
+    }
   }
 
   async _enqueue(collection, taskFn) {
@@ -218,7 +184,7 @@ class SupabaseStore {
       list.push(cloned);
       this.cache.set(collection, list);
       if (!this.memoryMode) {
-        await this._supabaseUpsert(collection, [cloned]);
+        await this._mongoUpsert(collection, [cloned]);
       }
       return structuredClone(cloned);
     });
@@ -232,7 +198,7 @@ class SupabaseStore {
       list.push(...cloned);
       this.cache.set(collection, list);
       if (!this.memoryMode) {
-        await this._supabaseUpsert(collection, cloned);
+        await this._mongoUpsert(collection, cloned);
       }
       return cloned.map((r) => structuredClone(r));
     });
@@ -248,7 +214,7 @@ class SupabaseStore {
       list[idx] = updated;
       this.cache.set(collection, list);
       if (!this.memoryMode) {
-        await this._supabaseUpsert(collection, [updated]);
+        await this._mongoUpsert(collection, [updated]);
       }
       return structuredClone(updated);
     });
@@ -270,7 +236,7 @@ class SupabaseStore {
       if (count > 0) {
         this.cache.set(collection, next);
         if (!this.memoryMode) {
-          await this._supabaseUpsert(collection, changed);
+          await this._mongoUpsert(collection, changed);
         }
       }
       return count;
@@ -292,7 +258,7 @@ class SupabaseStore {
       if (removedIds.length > 0) {
         this.cache.set(collection, kept);
         if (!this.memoryMode) {
-          await this._supabaseDeleteIds(collection, removedIds);
+          await this._mongoDeleteIds(collection, removedIds);
         }
       }
       return removedIds.length;
@@ -317,17 +283,18 @@ class SupabaseStore {
       return { storageKey, filePath: storageKey };
     }
 
-    await this._supabaseRequest(
-      `/storage/v1/object/${encodeURIComponent(env.supabaseStorageBucket)}/${storageKey}`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/octet-stream',
-          'x-upsert': 'true',
-        },
-        body: buffer,
-      }
-    );
+    const existing = await this.bucket.find({ filename: storageKey }).toArray();
+    await Promise.all(existing.map((f) => this.bucket.delete(f._id).catch(() => {})));
+
+    await new Promise((resolve, reject) => {
+      const uploadStream = this.bucket.openUploadStream(storageKey, {
+        metadata: { businessId, documentId, ext },
+      });
+      uploadStream.on('finish', resolve);
+      uploadStream.on('error', reject);
+      Readable.from(Buffer.from(buffer)).pipe(uploadStream);
+    });
+
     return { storageKey, filePath: storageKey };
   }
 
@@ -347,14 +314,19 @@ class SupabaseStore {
       return buf;
     }
 
-    const res = await this._supabaseRequest(
-      `/storage/v1/object/${encodeURIComponent(env.supabaseStorageBucket)}/${parts[0]}/${parts[1]}`,
-      { method: 'GET', rawResponse: true }
-    );
-    if (!res.ok) {
-      throw new Error(`Failed to read file from Supabase Storage (${res.status})`);
+    const files = await this.bucket.find({ filename: storageKey }).toArray();
+    if (!files.length) {
+      throw new Error('Stored file not found in MongoDB GridFS');
     }
-    return Buffer.from(await res.arrayBuffer());
+
+    const chunks = [];
+    await new Promise((resolve, reject) => {
+      const downloadStream = this.bucket.openDownloadStream(files[0]._id);
+      downloadStream.on('data', (chunk) => chunks.push(chunk));
+      downloadStream.on('end', resolve);
+      downloadStream.on('error', reject);
+    });
+    return Buffer.concat(chunks);
   }
 
   async deletePdfFile(storageKey) {
@@ -367,10 +339,8 @@ class SupabaseStore {
       return;
     }
 
-    await this._supabaseRequest(
-      `/storage/v1/object/${encodeURIComponent(env.supabaseStorageBucket)}/${parts[0]}/${parts[1]}`,
-      { method: 'DELETE', rawResponse: true }
-    ).catch(() => {});
+    const files = await this.bucket.find({ filename: storageKey }).toArray();
+    await Promise.all(files.map((f) => this.bucket.delete(f._id).catch(() => {})));
   }
 
   async deleteBusinessUploads(businessId) {
@@ -380,5 +350,5 @@ class SupabaseStore {
   }
 }
 
-export const localStore = new SupabaseStore();
-export { SupabaseStore };
+export const localStore = new MongoStore();
+export { MongoStore };
