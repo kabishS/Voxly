@@ -3,7 +3,7 @@ services:
     name: kural
     runtime: node
     plan: free
-    buildCommand: npm install --include=dev && npm run build && npm run build:admin
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:

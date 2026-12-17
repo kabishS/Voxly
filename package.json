@@ -8,7 +8,7 @@
     "dev": "node scripts/dev.mjs",
     "dev:client": "vite",
     "dev:server": "node --watch server/src/server.js",
-    "build": "vite build",
+    "build": "vite build && npm run build:admin",
     "build:admin": "npm install --prefix admin --include=dev && npm run build --prefix admin",
     "start": "node server/src/server.js",
     "start:full": "npm run build && node server/src/server.js",
