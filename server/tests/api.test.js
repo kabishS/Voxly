@@ -458,6 +458,7 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
     body: JSON.stringify({
       name: 'Alex Rivera',
       email: 'alex@enterprise.com',
+      phone: '+91 98765 00000',
       company: 'Enterprise Corp',
       notes: '50,000 voice minutes/mo',
     }),

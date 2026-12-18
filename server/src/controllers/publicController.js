@@ -35,8 +35,14 @@ export async function submitEnterpriseContact(req, res) {
   }
   const email = assertValidEmail(req.body?.email, 'work email');
   const phone = sanitizeContactText(req.body?.phone, 40);
+  if (phone.length < 6) {
+    throw new AppError(400, 'Please enter a valid phone number.', 'VALIDATION_ERROR');
+  }
   const company = sanitizeContactText(req.body?.company, 120);
   const notes = sanitizeContactText(req.body?.message || req.body?.notes, 1500);
+  if (notes.length < 2) {
+    throw new AppError(400, 'Please enter your message.', 'VALIDATION_ERROR');
+  }
 
   const inquiry = {
     inquiryId: `inq_${crypto.randomBytes(6).toString('hex')}`,

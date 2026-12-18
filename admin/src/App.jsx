@@ -6,9 +6,11 @@ import {
   CheckCircle2,
   Clock,
   LogOut,
+  Mail,
   Menu,
   MessageSquare,
   Moon,
+  Phone,
   RefreshCw,
   Search,
   Settings as SettingsIcon,
@@ -77,6 +79,7 @@ export default function App() {
   const [inquirySearch, setInquirySearch] = useState('');
   const [inquiriesLoading, setInquiriesLoading] = useState(false);
   const [inquiriesError, setInquiriesError] = useState('');
+  const [selectedInquiry, setSelectedInquiry] = useState(null);
 
   const [updateStatus, setUpdateStatus] = useState(null);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
@@ -900,94 +903,250 @@ export default function App() {
           )}
 
           {activeTab === 'messages' && (
-            <section className="panel">
-              <div className="toolbar">
-                <div>
-                  <h1 style={{ margin: 0, fontSize: 20 }}>Contact Messages</h1>
-                  <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
-                    Messages submitted from the Kural website contact box.
-                  </p>
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="panel">
+                <div className="toolbar">
+                  <div>
+                    <h1 style={{ margin: 0, fontSize: 20 }}>Contact Messages</h1>
+                    <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
+                      Inquiries submitted from the Kural website contact box.
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                    <div className="search-wrap">
+                      <Search size={15} className="search-icon" aria-hidden="true" />
+                      <input
+                        type="search"
+                        className="input search-input"
+                        placeholder="Search name, email, phone, message..."
+                        value={inquirySearch}
+                        onChange={(e) => setInquirySearch(e.target.value)}
+                        aria-label="Search contact messages"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => fetchInquiries(inquirySearch)}
+                      disabled={inquiriesLoading}
+                    >
+                      <RefreshCw size={15} aria-hidden="true" />
+                      <span>{inquiriesLoading ? 'Refreshing...' : 'Refresh'}</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                  <div className="search-wrap">
-                    <Search size={15} className="search-icon" aria-hidden="true" />
-                    <input
-                      type="search"
-                      className="input search-input"
-                      placeholder="Search name, email, phone, message..."
-                      value={inquirySearch}
-                      onChange={(e) => setInquirySearch(e.target.value)}
-                      aria-label="Search contact messages"
-                    />
+                {inquiriesError && (
+                  <div className="error-box" role="alert">
+                    {inquiriesError}
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => fetchInquiries(inquirySearch)}
-                    disabled={inquiriesLoading}
-                  >
-                    <RefreshCw size={15} aria-hidden="true" />
-                    <span>{inquiriesLoading ? 'Refreshing...' : 'Refresh'}</span>
-                  </button>
-                </div>
+                )}
+
+                {inquiries.length === 0 ? (
+                  <div className="empty-state">
+                    {inquiriesLoading
+                      ? 'Loading contact messages...'
+                      : 'No contact messages found yet.'}
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {inquiries.map((msg) => {
+                      const initial = (msg.name || 'U').trim().charAt(0).toUpperCase();
+                      return (
+                        <article
+                          key={msg.inquiryId}
+                          style={{
+                            padding: 16,
+                            borderRadius: 12,
+                            border: '1px solid var(--border)',
+                            background: 'var(--surface)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 12,
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                              <div
+                                style={{
+                                  width: 40,
+                                  height: 40,
+                                  borderRadius: '50%',
+                                  background: 'var(--primary-soft)',
+                                  color: 'var(--primary)',
+                                  display: 'grid',
+                                  placeItems: 'center',
+                                  fontWeight: 700,
+                                  fontSize: 15,
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {initial}
+                              </div>
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                  <strong style={{ fontSize: 15 }}>{msg.name}</strong>
+                                  <span
+                                    className="mono"
+                                    style={{
+                                      fontSize: 11.5,
+                                      padding: '2px 8px',
+                                      borderRadius: 999,
+                                      background: 'var(--primary-soft)',
+                                      color: 'var(--primary)',
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    #{msg.serialNumber}
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 4, fontSize: 12.5, color: 'var(--muted)' }}>
+                                  <a
+                                    href={`mailto:${msg.email}`}
+                                    className="mono"
+                                    style={{ color: 'var(--primary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                                  >
+                                    <Mail size={13} aria-hidden="true" />
+                                    <span>{msg.email}</span>
+                                  </a>
+                                  <a
+                                    href={`tel:${msg.phone}`}
+                                    className="mono"
+                                    style={{ color: 'var(--text)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                                  >
+                                    <Phone size={13} aria-hidden="true" />
+                                    <span>{msg.phone || '—'}</span>
+                                  </a>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <span className="mono" style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                                {msg.createdAtIst || '—'}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={{ padding: '6px 10px', fontSize: 12.5 }}
+                                onClick={() => setSelectedInquiry(msg)}
+                              >
+                                View
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger"
+                                style={{ padding: '6px 10px', fontSize: 12.5 }}
+                                onClick={async () => {
+                                  await superAdminApi.deleteInquiry(msg.inquiryId);
+                                  fetchInquiries(inquirySearch);
+                                }}
+                              >
+                                <Trash2 size={14} aria-hidden="true" />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div
+                            style={{
+                              padding: '12px 14px',
+                              borderRadius: 10,
+                              background: 'var(--panel)',
+                              border: '1px solid var(--border)',
+                              fontSize: 13.5,
+                              lineHeight: 1.55,
+                              whiteSpace: 'pre-wrap',
+                            }}
+                          >
+                            {msg.message || '—'}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              {inquiriesError && (
-                <div className="error-box" role="alert">
-                  {inquiriesError}
-                </div>
-              )}
+              {selectedInquiry && (
+                <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Contact message details">
+                  <div className="modal-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                      <div>
+                        <h2 style={{ margin: 0, fontSize: 18 }}>{selectedInquiry.name}</h2>
+                        <div className="mono" style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 4 }}>
+                          {selectedInquiry.createdAtIst || '—'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ padding: '6px 8px' }}
+                        onClick={() => setSelectedInquiry(null)}
+                        aria-label="Close modal"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
 
-              {inquiries.length === 0 ? (
-                <div className="empty-state">
-                  {inquiriesLoading
-                    ? 'Loading contact messages...'
-                    : 'No contact messages found.'}
-                </div>
-              ) : (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Serial Number</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Phone Number</th>
-                        <th>Message</th>
-                        <th>Received (IST)</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {inquiries.map((msg) => (
-                        <tr key={msg.inquiryId}>
-                          <td className="mono">{msg.serialNumber}</td>
-                          <td><strong>{msg.name}</strong></td>
-                          <td className="mono">{msg.email}</td>
-                          <td className="mono">{msg.phone || '—'}</td>
-                          <td style={{ maxWidth: 340, whiteSpace: 'pre-wrap' }}>{msg.message || '—'}</td>
-                          <td className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
-                            {msg.createdAtIst || '—'}
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="btn btn-danger"
-                              style={{ padding: '6px 10px', fontSize: 12.5 }}
-                              onClick={async () => {
-                                await superAdminApi.deleteInquiry(msg.inquiryId);
-                                fetchInquiries(inquirySearch);
-                              }}
-                            >
-                              <Trash2 size={14} aria-hidden="true" />
-                              <span>Delete</span>
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                      <a
+                        href={`mailto:${selectedInquiry.email}`}
+                        className="btn btn-secondary"
+                        style={{ fontSize: 13, textDecoration: 'none' }}
+                      >
+                        <Mail size={14} aria-hidden="true" />
+                        <span>{selectedInquiry.email}</span>
+                      </a>
+                      {selectedInquiry.phone && (
+                        <a
+                          href={`tel:${selectedInquiry.phone}`}
+                          className="btn btn-secondary"
+                          style={{ fontSize: 13, textDecoration: 'none' }}
+                        >
+                          <Phone size={14} aria-hidden="true" />
+                          <span>{selectedInquiry.phone}</span>
+                        </a>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        padding: 14,
+                        borderRadius: 10,
+                        background: 'var(--surface)',
+                        border: '1px solid var(--border)',
+                        fontSize: 14,
+                        lineHeight: 1.6,
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      {selectedInquiry.message || '—'}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        onClick={async () => {
+                          await superAdminApi.deleteInquiry(selectedInquiry.inquiryId);
+                          setSelectedInquiry(null);
+                          fetchInquiries(inquirySearch);
+                        }}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                        <span>Delete</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => setSelectedInquiry(null)}
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </section>
@@ -1130,7 +1289,7 @@ export default function App() {
                   <LogOut size={15} aria-hidden="true" />
                   <span>Sign out</span>
                 </button>
-                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.18</span>
+                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.19</span>
               </div>
             </section>
           )}

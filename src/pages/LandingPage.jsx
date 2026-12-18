@@ -61,10 +61,16 @@ export default function LandingPage() {
     }
   };
 
+  const isContactReady =
+    contactForm.name.trim().length >= 2 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactForm.email.trim()) &&
+    contactForm.phone.trim().length >= 6 &&
+    contactForm.notes.trim().length >= 2;
+
   const handleContactSubmit = async (e) => {
     e.preventDefault();
-    if (!contactForm.name.trim() || !contactForm.email.includes('@')) {
-      setContactError('Please enter your name and a valid work email.');
+    if (!isContactReady) {
+      setContactError('Please fill in your name, valid email, phone number, and message.');
       return;
     }
     setContactError('');
@@ -120,6 +126,9 @@ export default function LandingPage() {
             <a href="#faq" className="text-label-lg muted-text">
               FAQ
             </a>
+            <a href="#contact" className="text-label-lg muted-text">
+              Contact
+            </a>
           </nav>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -171,6 +180,9 @@ export default function LandingPage() {
           </a>
           <a href="#faq" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
             FAQ
+          </a>
+          <a href="#contact" className="text-label-lg" onClick={() => setMobileNavOpen(false)}>
+            Contact
           </a>
           <div style={{ display: 'flex', gap: 8, paddingTop: 8, borderTop: '1px solid var(--color-outline-faint)' }}>
             <Link to="/auth?mode=signin" className="btn btn-secondary btn-full">
@@ -851,6 +863,84 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* Contact / Message Box Section */}
+        <section id="contact" className="landing-section landing-section--banded">
+          <div className="site-container">
+            <div className="vox-card stack-lg" style={{ padding: '32px 32px', width: '100%' }}>
+              <div className="stack-xs">
+                <h2 className="text-headline-md" style={{ color: 'var(--color-on-surface)' }}>
+                  Send us a message
+                </h2>
+                <p className="text-body-md muted-text">
+                  Have a question about Kural Voice Agents, pricing, or setup? Leave your details and our team will reach out.
+                </p>
+              </div>
+
+              <form className="stack-md" onSubmit={handleContactSubmit}>
+                <div className="grid-3" style={{ gap: 'var(--gutter-md)' }}>
+                  <div className="field-group">
+                    <label htmlFor="contact-inline-name" className="field-label">Full name *</label>
+                    <input
+                      id="contact-inline-name"
+                      type="text"
+                      required
+                      className="field-input"
+                      placeholder="Your full name"
+                      value={contactForm.name}
+                      onChange={(e) => setContactForm((p) => ({ ...p, name: e.target.value }))}
+                    />
+                  </div>
+                  <div className="field-group">
+                    <label htmlFor="contact-inline-email" className="field-label">Email *</label>
+                    <input
+                      id="contact-inline-email"
+                      type="email"
+                      required
+                      className="field-input"
+                      placeholder="you@company.com"
+                      value={contactForm.email}
+                      onChange={(e) => setContactForm((p) => ({ ...p, email: e.target.value }))}
+                    />
+                  </div>
+                  <div className="field-group">
+                    <label htmlFor="contact-inline-phone" className="field-label">Phone number *</label>
+                    <input
+                      id="contact-inline-phone"
+                      type="tel"
+                      required
+                      className="field-input"
+                      placeholder="e.g. +91 98765 43210"
+                      value={contactForm.phone}
+                      onChange={(e) => setContactForm((p) => ({ ...p, phone: e.target.value }))}
+                    />
+                  </div>
+                </div>
+
+                <div className="field-group">
+                  <label htmlFor="contact-inline-message" className="field-label">Message *</label>
+                  <textarea
+                    id="contact-inline-message"
+                    rows={4}
+                    required
+                    className="field-textarea"
+                    placeholder="Write your message..."
+                    value={contactForm.notes}
+                    onChange={(e) => setContactForm((p) => ({ ...p, notes: e.target.value }))}
+                  />
+                </div>
+
+                {contactError && <p className="field-error">{contactError}</p>}
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <Button type="submit" variant="primary" size="lg" disabled={!isContactReady}>
+                    Send message
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Footer */}
@@ -963,7 +1053,7 @@ export default function LandingPage() {
               © 2026 Kural Inc. All rights reserved.
             </span>
             <span className="text-body-sm muted-text">
-              v.0.18
+              v.0.19
             </span>
           </div>
         </div>
@@ -1046,7 +1136,7 @@ export default function LandingPage() {
           {contactError && <p className="field-error">{contactError}</p>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <Button variant="secondary" onClick={() => setContactOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary">Submit request</Button>
+            <Button type="submit" variant="primary" disabled={!isContactReady}>Submit request</Button>
           </div>
         </form>
       </Modal>
