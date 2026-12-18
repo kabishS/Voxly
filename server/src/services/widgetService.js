@@ -77,12 +77,20 @@ export function assertWidgetOriginAllowed(req, business, agent = null) {
     .filter(Boolean);
   if (firstPartyHosts.includes(hostname)) return;
 
-  const allowed = business.allowedDomains || [];
+  const allowed = [...(business.allowedDomains || [])];
+  if (agent?.domain && !allowed.includes(agent.domain)) {
+    allowed.push(agent.domain);
+  }
   if (allowed.length === 0) return;
 
   const isMatch = allowed.some((dom) => {
-    const clean = dom.split(':')[0].toLowerCase();
-    return hostname === clean || hostname.endsWith(`.${clean}`);
+    const clean = String(dom || '')
+      .replace(/^https?:\/\//i, '')
+      .split('/')[0]
+      .split(':')[0]
+      .trim()
+      .toLowerCase();
+    return Boolean(clean) && (hostname === clean || hostname.endsWith(`.${clean}`));
   });
 
   if (!isMatch) {

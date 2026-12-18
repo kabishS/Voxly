@@ -374,6 +374,7 @@ export default function VoiceAgents() {
                 id="new-agent-domain"
                 type="text"
                 className="field-input"
+                placeholder="e.g. kavin541.github.io"
                 value={form.domain}
                 onChange={(e) => setForm((p) => ({ ...p, domain: e.target.value }))}
               />

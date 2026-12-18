@@ -220,6 +220,14 @@ export function VoxlyProvider({ children }) {
           const newAgent = created?.agent || created;
           setAgents((prev) => [newAgent, ...prev]);
           setSelectedAgentId(newAgent.id);
+          if (newAgent?.domain) {
+            setWorkspace((prev) => ({
+              ...prev,
+              allowedDomains: prev.allowedDomains.includes(newAgent.domain)
+                ? prev.allowedDomains
+                : [...prev.allowedDomains, newAgent.domain],
+            }));
+          }
           showToast(`Created Voice Agent "${newAgent.name}"`);
           return newAgent;
         } catch (err) {

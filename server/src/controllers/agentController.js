@@ -9,6 +9,34 @@ function generateAgentApiKey() {
   return `vx_agt_${crypto.randomBytes(12).toString('hex')}`;
 }
 
+function normalizeDomainHost(rawDomain) {
+  const raw = String(rawDomain || '').trim();
+  if (!raw) return '';
+  try {
+    const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    return new URL(withScheme).hostname.toLowerCase();
+  } catch {
+    return raw.split('/')[0].split(':')[0].trim().toLowerCase();
+  }
+}
+
+async function ensureBusinessAllowedDomain(business, rawDomain) {
+  const host = normalizeDomainHost(rawDomain);
+  if (!host) return '';
+  const current = Array.isArray(business.allowedDomains) ? business.allowedDomains : [];
+  if (!current.some((d) => d.toLowerCase() === host)) {
+    await localStore.updateOne(
+      'businesses',
+      (b) => b.businessId === business.businessId,
+      {
+        allowedDomains: [...current, host],
+        updatedAt: new Date().toISOString(),
+      }
+    );
+  }
+  return host;
+}
+
 async function ensureAgentApiKey(agent) {
   if (agent.agentApiKey) return agent;
   const updated = await localStore.updateOne(
@@ -63,6 +91,7 @@ export async function createAgent(req, res) {
     agentId = `agt_${crypto.randomInt(10000000, 100000000)}`;
   }
 
+  const targetHost = fields.domain ? await ensureBusinessAllowedDomain(req.business, fields.domain) : '';
   const now = new Date().toISOString();
   const agent = {
     id: agentId,
@@ -73,7 +102,7 @@ export async function createAgent(req, res) {
     greeting:
       fields.greeting ||
       `Hi, I'm ${fields.name.split(' ')[0]} from ${req.business.shortName || req.business.name}. How can I help you today?`,
-    domain: fields.domain || req.business.allowedDomains?.[0] || '',
+    domain: targetHost || req.business.allowedDomains?.[0] || '',
     calls30d: 0,
     resolutionRate: 0,
     avgLatencyMs: 0,
@@ -88,6 +117,9 @@ export async function createAgent(req, res) {
 export async function updateAgent(req, res) {
   await getOwnedAgentOrThrow(req.business.businessId, req.params.agentId);
   const patch = validateAgentPatch(req.body);
+  if (patch.domain) {
+    patch.domain = await ensureBusinessAllowedDomain(req.business, patch.domain);
+  }
   const updated = await localStore.updateOne(
     'agents',
     (a) => a.id === req.params.agentId && a.businessId === req.business.businessId,
