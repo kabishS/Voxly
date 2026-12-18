@@ -993,7 +993,7 @@ export default function App() {
                   <LogOut size={15} aria-hidden="true" />
                   <span>Sign out</span>
                 </button>
-                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.15</span>
+                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.16</span>
               </div>
             </section>
           )}

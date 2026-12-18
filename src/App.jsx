@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { VoxlyProvider } from './context/VoxlyContext';
 import { SystemUpdateScreen } from './components/SystemUpdateScreen';
+import { RouteSeo } from './components/RouteSeo';
 import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 import Dashboard from './pages/Dashboard';
@@ -18,6 +19,7 @@ export default function App() {
     <VoxlyProvider>
       <SystemUpdateScreen />
       <BrowserRouter>
+        <RouteSeo />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />

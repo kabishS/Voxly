@@ -455,7 +455,7 @@ export default function LandingPage() {
               </div>
               <pre className="code-block">
                 <code>{`<script
-  src="https://kural-vb3e.onrender.com/widget/v2/voice-orb.js"
+  src="https://kural.company/widget/v2/voice-orb.js"
   data-api-key="vx_agt_xxxxxxxxxxxxxx"
   async
 ></script>`}</code>
@@ -963,7 +963,7 @@ export default function LandingPage() {
               © 2026 Kural Inc. All rights reserved.
             </span>
             <span className="text-body-sm muted-text">
-              v.0.15
+              v.0.16
             </span>
           </div>
         </div>

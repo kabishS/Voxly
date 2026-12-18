@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Allow: /auth
+Disallow: /dashboard
+Disallow: /knowledge-base
+Disallow: /voice-agents
+Disallow: /voice-studio
+Disallow: /embed
+Disallow: /analytics
+Disallow: /billing
+Disallow: /settings
+Disallow: /super-admin
+Disallow: /api/
+
+Sitemap: https://kural.company/sitemap.xml

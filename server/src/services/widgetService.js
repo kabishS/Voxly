@@ -66,7 +66,7 @@ export function assertWidgetOriginAllowed(req, business, agent = null) {
   const requestHost = (req.get('host') || '').split(':')[0].toLowerCase();
   if (requestHost && hostname === requestHost) return;
 
-  const firstPartyHosts = [env.publicBaseUrl, env.frontendUrl, 'https://kural-vb3e.onrender.com']
+  const firstPartyHosts = [env.publicBaseUrl, env.frontendUrl, 'https://kural.company', 'https://www.kural.company', 'https://kural-vb3e.onrender.com']
     .map((u) => {
       try {
         return new URL(u).hostname.toLowerCase();
