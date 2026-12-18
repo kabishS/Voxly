@@ -59,6 +59,14 @@ export const superAdminApi = {
   },
   getAnalytics: (range = 'week') =>
     request(`/api/super-admin/analytics?range=${encodeURIComponent(range)}`),
+  listInquiries: (search = '') => {
+    const qs = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+    return request(`/api/super-admin/inquiries${qs}`);
+  },
+  deleteInquiry: (inquiryId) =>
+    request(`/api/super-admin/inquiries/${encodeURIComponent(inquiryId)}`, {
+      method: 'DELETE',
+    }),
   updateBusinessStatus: (businessId, payload) =>
     request(`/api/super-admin/businesses/${encodeURIComponent(businessId)}/status`, {
       method: 'POST',

@@ -33,7 +33,7 @@ export default function LandingPage() {
   const [selectedPlanId, setSelectedPlanId] = useState(null);
   const [openFaqIndex, setOpenFaqIndex] = useState(0);
   const [infoModal, setInfoModal] = useState(null);
-  const [contactForm, setContactForm] = useState({ name: '', email: '', company: '', notes: '' });
+  const [contactForm, setContactForm] = useState({ name: '', email: '', phone: '', company: '', notes: '' });
   const [contactError, setContactError] = useState('');
 
   const handleToggleSample = () => {
@@ -72,8 +72,8 @@ export default function LandingPage() {
       try {
         const res = await voxlyApi.public.contact(contactForm);
         setContactOpen(false);
-        setContactForm({ name: '', email: '', company: '', notes: '' });
-        showToast(res?.message || 'Enterprise inquiry submitted — our solutions team will reach out shortly');
+        setContactForm({ name: '', email: '', phone: '', company: '', notes: '' });
+        showToast(res?.message || 'Message submitted — our team will reach out shortly');
         return;
       } catch (err) {
         setContactError(err.message || 'Failed to submit inquiry.');
@@ -81,8 +81,8 @@ export default function LandingPage() {
       }
     }
     setContactOpen(false);
-    setContactForm({ name: '', email: '', company: '', notes: '' });
-    showToast('Enterprise inquiry submitted — our solutions team will reach out shortly');
+    setContactForm({ name: '', email: '', phone: '', company: '', notes: '' });
+    showToast('Message submitted — our team will reach out shortly');
   };
 
   return (
@@ -963,7 +963,7 @@ export default function LandingPage() {
               © 2026 Kural Inc. All rights reserved.
             </span>
             <span className="text-body-sm muted-text">
-              v.0.17
+              v.0.18
             </span>
           </div>
         </div>
@@ -991,12 +991,12 @@ export default function LandingPage() {
         />
       </Modal>
 
-      {/* Contact Sales Modal */}
+      {/* Contact Modal */}
       <Modal
         open={contactOpen}
         onClose={() => setContactOpen(false)}
-        title="Contact Enterprise Sales"
-        subtitle="Tell us about your call volume and security requirements."
+        title="Contact Kural"
+        subtitle="Send us a message and our team will reach out to you."
       >
         <form className="stack-md" onSubmit={handleContactSubmit}>
           <div className="field-group">
@@ -1011,7 +1011,7 @@ export default function LandingPage() {
             />
           </div>
           <div className="field-group">
-            <label htmlFor="sales-email" className="field-label">Work email</label>
+            <label htmlFor="sales-email" className="field-label">Email</label>
             <input
               id="sales-email"
               type="email"
@@ -1022,23 +1022,23 @@ export default function LandingPage() {
             />
           </div>
           <div className="field-group">
-            <label htmlFor="sales-company" className="field-label">Company name</label>
+            <label htmlFor="sales-phone" className="field-label">Phone number</label>
             <input
-              id="sales-company"
-              type="text"
+              id="sales-phone"
+              type="tel"
               className="field-input"
-              placeholder="Your company name"
-              value={contactForm.company}
-              onChange={(e) => setContactForm((p) => ({ ...p, company: e.target.value }))}
+              placeholder="e.g. +91 98765 43210"
+              value={contactForm.phone}
+              onChange={(e) => setContactForm((p) => ({ ...p, phone: e.target.value }))}
             />
           </div>
           <div className="field-group">
-            <label htmlFor="sales-notes" className="field-label">Monthly voice minutes &amp; compliance needs</label>
+            <label htmlFor="sales-notes" className="field-label">Message</label>
             <textarea
               id="sales-notes"
               rows={3}
               className="field-textarea"
-              placeholder="e.g. 50,000 voice minutes/mo, SOC 2 Type II, SIP trunking..."
+              placeholder="Write your message..."
               value={contactForm.notes}
               onChange={(e) => setContactForm((p) => ({ ...p, notes: e.target.value }))}
             />

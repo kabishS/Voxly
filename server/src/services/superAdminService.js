@@ -568,3 +568,40 @@ export async function getSuperAdminAnalytics(rawRange = 'week') {
     updatedAt: new Date().toISOString(),
   };
 }
+
+export async function listContactInquiries(search = '') {
+  const inquiries = await localStore.readAll('inquiries');
+  const sorted = [...inquiries].sort(
+    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+  const q = String(search || '').trim().toLowerCase();
+  const filtered = q
+    ? sorted.filter(
+        (item) =>
+          String(item.name || '').toLowerCase().includes(q) ||
+          String(item.email || '').toLowerCase().includes(q) ||
+          String(item.phone || '').toLowerCase().includes(q) ||
+          String(item.notes || '').toLowerCase().includes(q)
+      )
+    : sorted;
+
+  return filtered.map((item, idx) => ({
+    serialNumber: idx + 1,
+    inquiryId: item.inquiryId,
+    name: item.name || '',
+    email: item.email || '',
+    phone: item.phone || '',
+    company: item.company || '',
+    message: item.notes || item.message || '',
+    createdAt: item.createdAt || '',
+    createdAtIst: item.createdAt ? formatIstTimestamp(new Date(item.createdAt).getTime()) : '',
+  }));
+}
+
+export async function deleteContactInquiry(inquiryId) {
+  const removed = await localStore.deleteWhere('inquiries', (r) => r.inquiryId === inquiryId);
+  if (!removed) {
+    throw new Error('Contact message not found.');
+  }
+  return { ok: true, inquiryId };
+}

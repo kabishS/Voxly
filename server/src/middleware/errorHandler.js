@@ -32,10 +32,13 @@ export function errorHandler(err, req, res, _next) {
     });
   }
 
-  console.error(`[voxly-backend] Unhandled error on ${req.method} ${req.originalUrl}:`, err);
+  const rawMsg = String(err?.message || 'Unhandled error')
+    .replace(/(mongodb(?:\+srv)?:\/\/)[^@\s]+@/gi, '$1***:***@')
+    .replace(/\b(vx_(?:live|agt)_[a-zA-Z0-9_-]+|gsk_[a-zA-Z0-9_-]+|rzp_(?:test|live)_[a-zA-Z0-9_-]+)\b/g, '[REDACTED]');
+  console.error(`[kural-backend] Unhandled error on ${req.method} ${req.originalUrl}: ${rawMsg}`);
 
   return res.status(500).json({
-    message: env.isProd ? 'Internal server error' : err?.message || 'Internal server error',
+    message: env.isProd ? 'Internal server error' : rawMsg,
     code: 'INTERNAL_ERROR',
   });
 }

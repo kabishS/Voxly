@@ -22,6 +22,7 @@ import { asyncHandler } from './utils/errors.js';
 export function createApp() {
   const app = express();
 
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(
     helmet({
@@ -60,8 +61,7 @@ export function createApp() {
       origin === env.publicBaseUrl ||
       origin === env.frontendUrl ||
       origin === env.adminFrontendUrl ||
-      env.corsOrigins.includes(origin) ||
-      env.corsOrigins.includes('*')
+      env.corsOrigins.includes(origin)
     ) {
       return callback(null, { origin: true, credentials: true });
     }
@@ -75,8 +75,28 @@ export function createApp() {
     return privateCors(req, res, next);
   });
   app.use(express.json({ limit: '2mb' }));
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.urlencoded({ extended: false, limit: '2mb' }));
   app.use(cookieParser());
+
+  // Strip dangerous prototype-pollution keys from incoming JSON bodies
+  app.use((req, _res, next) => {
+    const scrub = (obj) => {
+      if (!obj || typeof obj !== 'object') return;
+      if (Array.isArray(obj)) {
+        for (const item of obj) scrub(item);
+        return;
+      }
+      for (const key of Object.keys(obj)) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+          delete obj[key];
+        } else if (typeof obj[key] === 'object') {
+          scrub(obj[key]);
+        }
+      }
+    };
+    scrub(req.body);
+    next();
+  });
 
   app.get('/api/health', asyncHandler(health));
   app.get('/widget/v2/voice-orb.js', serveWidgetScript);

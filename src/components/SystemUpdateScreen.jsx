@@ -52,6 +52,25 @@ export function SystemUpdateScreen() {
   const elapsed = Math.max(0, tickNowMs - updateState.startedAtMs);
   const pct = Math.min(99, Math.max(0, Math.round((elapsed / total) * 100)));
 
+  const remainingSec = Math.max(0, Math.ceil((updateState.endsAtMs - tickNowMs) / 1000));
+  let countdownLabel = '';
+  if (remainingSec > 3600) {
+    const hrs = Math.floor(remainingSec / 3600);
+    const mins = Math.ceil((remainingSec % 3600) / 60);
+    if (mins === 60) {
+      countdownLabel = `${hrs + 1} hrs`;
+    } else if (mins > 0) {
+      countdownLabel = `${hrs} ${hrs === 1 ? 'hr' : 'hrs'} ${mins} min`;
+    } else {
+      countdownLabel = `${hrs} ${hrs === 1 ? 'hr' : 'hrs'}`;
+    }
+  } else if (remainingSec > 60) {
+    const mins = Math.ceil(remainingSec / 60);
+    countdownLabel = `${mins} min`;
+  } else {
+    countdownLabel = `${Math.min(59, remainingSec)} sec`;
+  }
+
   return (
     <div
       role="status"
@@ -86,8 +105,8 @@ export function SystemUpdateScreen() {
           <h1 className="text-headline-sm" style={{ color: 'var(--color-on-surface)' }}>
             {updateState.title}
           </h1>
-          <p className="text-body-sm muted-text">
-            Please wait while Kural gets things ready for you ({updateState.endsAtIst})
+          <p className="text-body-sm muted-text tabular-nums">
+            Please wait while Kural gets things ready for you ({countdownLabel})
           </p>
         </div>
 

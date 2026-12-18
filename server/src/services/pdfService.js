@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import dns from 'node:dns/promises';
+import net from 'node:net';
 import * as XLSX from 'xlsx';
 import { CHUNK_CONFIG } from '../config/constants.js';
 import { localStore } from '../storage/localStore.js';
@@ -202,22 +204,43 @@ export function extractTextFromSpreadsheetBuffer(buffer, sourceType = 'excel') {
   };
 }
 
+function isPrivateIpAddress(ip) {
+  const clean = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!clean) return true;
+  if (clean === '::1' || clean === '::' || clean.startsWith('fe80:') || clean.startsWith('fc') || clean.startsWith('fd')) {
+    return true;
+  }
+  if (clean.startsWith('::ffff:')) {
+    return isPrivateIpAddress(clean.slice(7));
+  }
+  if (!net.isIPv4(clean)) return false;
+  const parts = clean.split('.').map(Number);
+  if (parts.length !== 4) return true;
+  const [a, b] = parts;
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127)
+  );
+}
+
 function isPrivateOrBlockedHost(hostname) {
-  const host = String(hostname || '').toLowerCase();
+  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
   if (!host) return true;
   if (
     host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '0.0.0.0' ||
-    host === '::1' ||
-    host === '[::1]' ||
+    host.endsWith('.localhost') ||
     host.endsWith('.local') ||
-    host === '169.254.169.254'
+    host.endsWith('.internal')
   ) {
     return true;
   }
-  if (/^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
-    return true;
+  if (net.isIP(host)) {
+    return isPrivateIpAddress(host);
   }
   return false;
 }
@@ -246,13 +269,22 @@ export async function extractTextFromWebsiteUrl(rawUrl) {
   if (isPrivateOrBlockedHost(parsed.hostname)) {
     throw new Error('Local or private network URLs are not allowed for website crawling.');
   }
+  try {
+    const resolved = await dns.lookup(parsed.hostname, { all: true });
+    if (!resolved.length || resolved.some((entry) => isPrivateIpAddress(entry.address))) {
+      throw new Error('Local or private network URLs are not allowed for website crawling.');
+    }
+  } catch (err) {
+    if (err.message?.includes('not allowed')) throw err;
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
     const response = await fetch(parsed.toString(), {
+      redirect: 'error',
       headers: {
-        'User-Agent': 'Voxly-KnowledgeBot/1.0 (+https://voxly.ai)',
+        'User-Agent': 'Kural-KnowledgeBot/1.0 (+https://kural.company)',
         Accept: 'text/html, text/plain, application/xhtml+xml',
       },
       signal: controller.signal,

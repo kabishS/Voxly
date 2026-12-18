@@ -7,6 +7,7 @@ import {
   Clock,
   LogOut,
   Menu,
+  MessageSquare,
   Moon,
   RefreshCw,
   Search,
@@ -72,6 +73,11 @@ export default function App() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState('');
 
+  const [inquiries, setInquiries] = useState([]);
+  const [inquirySearch, setInquirySearch] = useState('');
+  const [inquiriesLoading, setInquiriesLoading] = useState(false);
+  const [inquiriesError, setInquiriesError] = useState('');
+
   const [updateStatus, setUpdateStatus] = useState(null);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [liveServerNowMs, setLiveServerNowMs] = useState(() => Date.now());
@@ -125,6 +131,24 @@ export default function App() {
     }
   }, []);
 
+  const fetchInquiries = useCallback(async (searchTerm = '') => {
+    setInquiriesLoading(true);
+    setInquiriesError('');
+    try {
+      const data = await superAdminApi.listInquiries(searchTerm);
+      setInquiries(Array.isArray(data?.inquiries) ? data.inquiries : []);
+    } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        setStoredToken('');
+        setAdmin(null);
+      } else {
+        setInquiriesError(err.message || 'Failed to load contact messages.');
+      }
+    } finally {
+      setInquiriesLoading(false);
+    }
+  }, []);
+
   const fetchBusinesses = useCallback(async (searchTerm = '') => {
     setLoadingRows(true);
     setFetchError('');
@@ -173,14 +197,16 @@ export default function App() {
   useEffect(() => {
     if (!admin) return;
     fetchBusinesses(search);
+    fetchInquiries(inquirySearch);
     fetchUpdateStatus(true);
     if (!autoRefresh) return;
     const timer = setInterval(() => {
       fetchBusinesses(search);
+      fetchInquiries(inquirySearch);
       fetchUpdateStatus(false);
     }, 10000);
     return () => clearInterval(timer);
-  }, [admin, search, autoRefresh, fetchBusinesses, fetchUpdateStatus]);
+  }, [admin, search, inquirySearch, autoRefresh, fetchBusinesses, fetchInquiries, fetchUpdateStatus]);
 
   const handleSelectTab = (tab) => {
     setActiveTab(tab);
@@ -192,6 +218,9 @@ export default function App() {
     }
     if (tab === 'analytics') {
       fetchAnalytics(analyticsRange);
+    }
+    if (tab === 'messages') {
+      fetchInquiries(inquirySearch);
     }
   };
 
@@ -398,9 +427,11 @@ export default function App() {
       ? 'Registered Businesses'
       : activeTab === 'analytics'
         ? 'Subscription Analytics'
-        : activeTab === 'update'
-          ? 'Application Update (IST)'
-          : 'Super Admin Settings';
+        : activeTab === 'messages'
+          ? 'Contact Messages'
+          : activeTab === 'update'
+            ? 'Application Update (IST)'
+            : 'Super Admin Settings';
 
   return (
     <div className="sa-shell">
@@ -450,6 +481,18 @@ export default function App() {
                 <BarChart3 size={17} aria-hidden="true" />
                 <span>Analytics</span>
               </span>
+            </button>
+
+            <button
+              type="button"
+              className={`sa-nav-item ${activeTab === 'messages' ? 'is-active' : ''}`}
+              onClick={() => handleSelectTab('messages')}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                <MessageSquare size={17} aria-hidden="true" />
+                <span>Messages</span>
+              </span>
+              <span className="mono" style={{ fontSize: 12 }}>{inquiries.length}</span>
             </button>
 
             <button
@@ -856,6 +899,100 @@ export default function App() {
             </section>
           )}
 
+          {activeTab === 'messages' && (
+            <section className="panel">
+              <div className="toolbar">
+                <div>
+                  <h1 style={{ margin: 0, fontSize: 20 }}>Contact Messages</h1>
+                  <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>
+                    Messages submitted from the Kural website contact box.
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                  <div className="search-wrap">
+                    <Search size={15} className="search-icon" aria-hidden="true" />
+                    <input
+                      type="search"
+                      className="input search-input"
+                      placeholder="Search name, email, phone, message..."
+                      value={inquirySearch}
+                      onChange={(e) => setInquirySearch(e.target.value)}
+                      aria-label="Search contact messages"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => fetchInquiries(inquirySearch)}
+                    disabled={inquiriesLoading}
+                  >
+                    <RefreshCw size={15} aria-hidden="true" />
+                    <span>{inquiriesLoading ? 'Refreshing...' : 'Refresh'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {inquiriesError && (
+                <div className="error-box" role="alert">
+                  {inquiriesError}
+                </div>
+              )}
+
+              {inquiries.length === 0 ? (
+                <div className="empty-state">
+                  {inquiriesLoading
+                    ? 'Loading contact messages...'
+                    : 'No contact messages found.'}
+                </div>
+              ) : (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Serial Number</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone Number</th>
+                        <th>Message</th>
+                        <th>Received (IST)</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {inquiries.map((msg) => (
+                        <tr key={msg.inquiryId}>
+                          <td className="mono">{msg.serialNumber}</td>
+                          <td><strong>{msg.name}</strong></td>
+                          <td className="mono">{msg.email}</td>
+                          <td className="mono">{msg.phone || '—'}</td>
+                          <td style={{ maxWidth: 340, whiteSpace: 'pre-wrap' }}>{msg.message || '—'}</td>
+                          <td className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>
+                            {msg.createdAtIst || '—'}
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-danger"
+                              style={{ padding: '6px 10px', fontSize: 12.5 }}
+                              onClick={async () => {
+                                await superAdminApi.deleteInquiry(msg.inquiryId);
+                                fetchInquiries(inquirySearch);
+                              }}
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                              <span>Delete</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+
           {activeTab === 'update' && (
             <section className="panel" style={{ maxWidth: 620 }}>
               <div>
@@ -993,7 +1130,7 @@ export default function App() {
                   <LogOut size={15} aria-hidden="true" />
                   <span>Sign out</span>
                 </button>
-                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.17</span>
+                <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>v.0.18</span>
               </div>
             </section>
           )}

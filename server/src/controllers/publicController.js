@@ -9,32 +9,40 @@ export async function health(_req, res) {
   await localStore.init();
   res.status(200).json({
     status: 'ok',
-    service: 'voxly-backend',
-    environment: env.nodeEnv,
+    service: 'kural-backend',
     storage: localStore.storageMode,
     ai: {
       groqConfigured: Boolean(env.groqApiKey),
-      llmModel: env.groqModel,
-      sttModel: env.groqSttModel,
+      ...(env.isProd ? {} : { llmModel: env.groqModel, sttModel: env.groqSttModel }),
     },
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
   });
 }
 
+function sanitizeContactText(val, maxLen) {
+  return String(val || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[<>]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
 export async function submitEnterpriseContact(req, res) {
-  const name = String(req.body?.name || '').trim();
+  const name = sanitizeContactText(req.body?.name, 100);
   if (name.length < 2) {
     throw new AppError(400, 'Please enter your full name.', 'VALIDATION_ERROR');
   }
   const email = assertValidEmail(req.body?.email, 'work email');
-  const company = String(req.body?.company || '').trim().slice(0, 120);
-  const notes = String(req.body?.notes || '').trim().slice(0, 1500);
+  const phone = sanitizeContactText(req.body?.phone, 40);
+  const company = sanitizeContactText(req.body?.company, 120);
+  const notes = sanitizeContactText(req.body?.message || req.body?.notes, 1500);
 
   const inquiry = {
     inquiryId: `inq_${crypto.randomBytes(6).toString('hex')}`,
     name,
     email,
+    phone,
     company,
     notes,
     createdAt: new Date().toISOString(),
@@ -44,7 +52,7 @@ export async function submitEnterpriseContact(req, res) {
   res.status(201).json({
     ok: true,
     inquiryId: inquiry.inquiryId,
-    message: 'Enterprise inquiry submitted — our solutions team will reach out shortly.',
+    message: 'Message submitted — our team will reach out shortly.',
   });
 }
 

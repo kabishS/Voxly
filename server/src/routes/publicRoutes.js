@@ -10,9 +10,9 @@ const router = Router();
 const voiceLimiter = createRateLimiter({ windowMs: 60_000, max: 60, keyPrefix: 'public-voice' });
 
 router.post('/contact', voiceLimiter, asyncHandler(publicController.submitEnterpriseContact));
-router.get('/system-update', asyncHandler(publicController.getPublicSystemUpdate));
+router.get('/system-update', voiceLimiter, asyncHandler(publicController.getPublicSystemUpdate));
 
-router.get('/widget/:publicWidgetId', asyncHandler(widgetController.getPublicWidget));
+router.get('/widget/:publicWidgetId', voiceLimiter, asyncHandler(widgetController.getPublicWidget));
 router.post(
   '/widget/:publicWidgetId/session',
   voiceLimiter,

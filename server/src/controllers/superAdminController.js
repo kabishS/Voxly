@@ -2,8 +2,10 @@ import { env } from '../config/env.js';
 import {
   clearSuperAdminCookie,
   deleteBusinessAccount,
+  deleteContactInquiry,
   getSuperAdminAnalytics,
   getSystemUpdateStatus,
+  listContactInquiries,
   listRegisteredBusinesses,
   setSuperAdminCookie,
   signSuperAdminToken,
@@ -64,6 +66,25 @@ export async function getAnalytics(req, res) {
   const range = String(req.query?.range || 'week').trim().toLowerCase();
   const analytics = await getSuperAdminAnalytics(range);
   res.status(200).json(analytics);
+}
+
+export async function getContactInquiries(req, res) {
+  const search = String(req.query?.search || '').trim();
+  const inquiries = await listContactInquiries(search);
+  res.status(200).json({
+    inquiries,
+    totalCount: inquiries.length,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function removeContactInquiry(req, res) {
+  try {
+    const result = await deleteContactInquiry(req.params.inquiryId);
+    res.status(200).json(result);
+  } catch (err) {
+    throw new AppError(404, err.message || 'Contact message not found.', 'NOT_FOUND');
+  }
 }
 
 export async function getAdminSystemUpdate(_req, res) {

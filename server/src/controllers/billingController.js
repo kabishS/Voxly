@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { env } from '../config/env.js';
 import {
   calculateCustomPlanQuote,
@@ -32,8 +33,9 @@ export async function getRates(_req, res) {
 
 export async function patchRates(req, res) {
   if (env.adminBillingSecret) {
-    const provided = String(req.headers['x-admin-secret'] || '');
-    if (provided !== env.adminBillingSecret) {
+    const provided = Buffer.from(String(req.headers['x-admin-secret'] || ''), 'utf8');
+    const expected = Buffer.from(env.adminBillingSecret, 'utf8');
+    if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) {
       throw new AppError(403, 'Admin billing secret required to update pricing rates.', 'FORBIDDEN');
     }
   } else if (env.isProd) {

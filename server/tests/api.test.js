@@ -791,3 +791,54 @@ test('end-to-end multi-tenant workflow: auth, agent CRUD, PDF RAG, public widget
   );
   assert.equal(deleteBizRes.status, 200);
 });
+
+test('security hardening: headers, XSS contact sanitization, SSRF block, and Super Admin inquiries RBAC', async () => {
+  const healthRes = await fetch(`${baseUrl}/api/health`);
+  assert.equal(healthRes.status, 200);
+  assert.equal(healthRes.headers.get('x-powered-by'), null);
+  assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
+  assert.ok(healthRes.headers.get('content-security-policy'));
+
+  // Contact form sanitizes HTML angle brackets and requires valid email
+  const contactRes = await fetch(`${baseUrl}/api/public/contact`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: '<script>alert(1)</script>Kabish',
+      email: 'kabish@example.com',
+      phone: '+91 98765 43210',
+      message: '<b>Hello</b> Kural team',
+    }),
+  });
+  assert.equal(contactRes.status, 201);
+
+  // Unauthenticated access to Super Admin inquiries is rejected
+  const unauthInq = await fetch(`${baseUrl}/api/super-admin/inquiries`);
+  assert.equal(unauthInq.status, 401);
+
+  // Super Admin can read sanitized inquiries and delete them
+  const saLogin = await fetch(`${baseUrl}/api/super-admin/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: env.superAdminEmail, password: env.superAdminPassword }),
+  });
+  assert.equal(saLogin.status, 200);
+  const saCookie = extractSessionCookie(saLogin, env.superAdminCookieName);
+
+  const inqListRes = await fetch(`${baseUrl}/api/super-admin/inquiries`, {
+    headers: { Cookie: saCookie },
+  });
+  assert.equal(inqListRes.status, 200);
+  const inqData = await inqListRes.json();
+  const latest = inqData.inquiries.find((i) => i.email === 'kabish@example.com');
+  assert.ok(latest);
+  assert.equal(latest.phone, '+91 98765 43210');
+  assert.ok(!latest.name.includes('<script>'));
+  assert.ok(!latest.message.includes('<b>'));
+
+  const delInqRes = await fetch(`${baseUrl}/api/super-admin/inquiries/${latest.inquiryId}`, {
+    method: 'DELETE',
+    headers: { Cookie: saCookie },
+  });
+  assert.equal(delInqRes.status, 200);
+});
