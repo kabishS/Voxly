@@ -1,7 +1,7 @@
 {
   "name": "voxly",
   "private": true,
-  "version": "0.0.12",
+  "version": "0.0.13",
   "type": "module",
   "description": "Voxly — Unified Full-Stack Voice-First AI Customer Support Platform",
   "scripts": {
@@ -28,6 +28,7 @@
     "lucide-react": "^0.511.0",
     "mongodb": "^7.10.1",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.7",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
