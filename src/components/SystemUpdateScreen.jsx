@@ -87,7 +87,7 @@ export function SystemUpdateScreen() {
             {updateState.title}
           </h1>
           <p className="text-body-sm muted-text">
-            Please wait while we complete this scheduled update.
+            Please wait while Kural gets things ready for you ({updateState.endsAtIst})
           </p>
         </div>
 
