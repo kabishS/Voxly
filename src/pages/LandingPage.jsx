@@ -963,7 +963,7 @@ export default function LandingPage() {
               © 2026 Kural Inc. All rights reserved.
             </span>
             <span className="text-body-sm muted-text">
-              v.0.14
+              v.0.15
             </span>
           </div>
         </div>

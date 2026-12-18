@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, CheckCircle2, Copy, Globe, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Check, CheckCircle2, Copy, KeyRound } from 'lucide-react';
 import { useVoxly } from '../context/VoxlyContext';
 import { API_BASE_URL, isApiConfigured, voxlyApi } from '../services/api';
 import { AppShell } from '../components/AppShell';
@@ -8,13 +8,10 @@ import { Badge, Button } from '../components/Buttons';
 import { Modal } from '../components/Modals';
 
 export default function EmbedIntegration() {
-  const { agents, workspace, updateWorkspace, updateAgent, showToast } = useVoxly();
+  const { agents, updateAgent, showToast } = useVoxly();
   const [selectedId, setSelectedId] = useState(agents[0]?.id || '');
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [verifying, setVerifying] = useState(false);
-  const [domainsOpen, setDomainsOpen] = useState(false);
-  const [newDomain, setNewDomain] = useState('');
-  const [domainError, setDomainError] = useState('');
   const [guideModal, setGuideModal] = useState(null);
 
   const agent = agents.find((a) => a.id === selectedId) || agents[0];
@@ -68,38 +65,6 @@ export default function EmbedIntegration() {
     } finally {
       setVerifying(false);
     }
-  };
-
-  const handleAddDomain = (e) => {
-    e.preventDefault();
-    const cleaned = newDomain
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//, '')
-      .replace(/\/.*$/, '');
-
-    if (!/^(localhost|127\.0\.0\.1|[a-z0-9.-]+\.[a-z]{2,})(:\d{1,5})?$/.test(cleaned)) {
-      setDomainError('Enter a valid hostname such as support.yourdomain.com, mysite.netlify.app, or localhost');
-      return;
-    }
-    if (workspace.allowedDomains.includes(cleaned)) {
-      setDomainError('This hostname is already authorized.');
-      return;
-    }
-
-    setDomainError('');
-    updateWorkspace(
-      { allowedDomains: [...workspace.allowedDomains, cleaned] },
-      `Authorized ${cleaned}`
-    );
-    setNewDomain('');
-  };
-
-  const handleRemoveDomain = (domain) => {
-    updateWorkspace(
-      { allowedDomains: workspace.allowedDomains.filter((d) => d !== domain) },
-      `Removed ${domain}`
-    );
   };
 
   const guides = [
@@ -241,81 +206,6 @@ ${embedSnippet}`,
           </article>
         ))}
       </section>
-
-      {/* Allowed Domains */}
-      <section className="vox-card">
-        <div className="flex-between flex-wrap" style={{ width: '100%' }}>
-          <div className="stack-xs">
-            <h2 className="text-title-lg" style={{ color: 'var(--color-on-surface)' }}>
-              Allowed embed domains
-            </h2>
-            <p className="text-body-md muted-text">
-              Restrict your voice widget to authorized hostnames:{' '}
-              {workspace.allowedDomains.length > 0
-                ? workspace.allowedDomains.join(', ')
-                : 'None configured'}
-            </p>
-          </div>
-
-          <Button variant="secondary" onClick={() => setDomainsOpen(true)}>
-            <Globe size={16} aria-hidden="true" />
-            <span>Manage domains</span>
-          </Button>
-        </div>
-      </section>
-
-      {/* Manage Domains Modal */}
-      <Modal
-        open={domainsOpen}
-        onClose={() => setDomainsOpen(false)}
-        title="Allowed embed domains"
-        subtitle="Only authorized origins can initialize your public Voice Agent widget."
-      >
-        <div className="stack-md">
-          <form onSubmit={handleAddDomain} style={{ display: 'flex', gap: 8 }}>
-            <input
-              id="new-allowed-domain"
-              name="newDomain"
-              type="text"
-              className="field-input"
-              placeholder="e.g. support.yourdomain.com"
-              value={newDomain}
-              onChange={(e) => setNewDomain(e.target.value)}
-              aria-label="New allowed domain"
-            />
-            <Button type="submit" variant="primary">
-              <Plus size={15} aria-hidden="true" />
-              <span>Add</span>
-            </Button>
-          </form>
-          {domainError && <p className="field-error">{domainError}</p>}
-
-          <div className="stack-sm">
-            {workspace.allowedDomains.length === 0 ? (
-              <p className="text-body-sm muted-text">No domains configured yet.</p>
-            ) : (
-              workspace.allowedDomains.map((domain) => (
-                <div key={domain} className="vox-subpanel flex-between">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <CheckCircle2 size={15} style={{ color: 'var(--color-success)' }} />
-                    <span className="text-mono-sm" style={{ color: 'var(--color-on-surface)' }}>
-                      {domain}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-icon"
-                    aria-label={`Remove ${domain}`}
-                    onClick={() => handleRemoveDomain(domain)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </Modal>
 
       {/* Framework Code Example Modal */}
       <Modal
