@@ -1,0 +1,15 @@
+{
+  "name": "Kural — AI Voice Agent & Chatbot Provider",
+  "short_name": "Kural",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0037B0",
+  "icons": [
+    {
+      "src": "/kural-icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

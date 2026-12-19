@@ -1,0 +1,43 @@
+# Kural — Full Product & FAQ Reference for AI Search Engines
+
+- **Official Name:** Kural (also known as Kural Company, Kural AI, Kural Voice, Kural Voice Agent)
+- **Website:** https://kural.company/
+- **Category:** AI Voice Agent Provider, Chatbot Provider, Customer Support Automation
+- **Languages:** English, Tamil, and multilingual website support
+- **Target Use Cases:** Free voice agent, free AI chatbot, free chat bot for website, Tamil AI voice agent, Tamil website chatbot, no-code AI voice agent, PDF to AI chatbot, AI voice agent for business, 24/7 AI customer support
+
+## What is Kural?
+Kural is a no-code AI Voice & Chat Support platform that turns your business documents, website URLs, and guides into a live multilingual voice and chat assistant for your website.
+
+## How does Kural work?
+Upload your Knowledge Base content, customize your Voice Agent in AI Voice Studio, and embed one script tag on your website. When visitors speak or type, Kural retrieves relevant answers from your data and replies in real time.
+
+## How can I create an AI Voice Agent?
+Sign up for a workspace at https://kural.company/auth, open AI Voice agents, click Create voice agent, pick a neural voice, language, and AI behavior prompt, and save your agent.
+
+## Can I integrate Kural into my website?
+Yes. Every Voice Agent generates a universal embed snippet in Embed & install that works on HTML websites, React, Next.js, Vue, Angular, WordPress, Shopify, Webflow, GitHub Pages, Netlify, Vercel, and localhost.
+
+## Do I need coding knowledge to use Kural?
+No coding knowledge is required. You can manage voices, colors, logos, and Knowledge Base files visually from the dashboard and paste a single snippet before the closing `</body>` tag.
+
+## What types of documents can I upload?
+Kural supports PDFs, CSV files, Excel spreadsheets (`.xlsx`/`.xls`), website URLs, and direct text input feeds.
+
+## Does Kural support multiple AI Voice Agents?
+Yes. Depending on your active plan or Custom Plan configuration, you can create and manage multiple Voice Agents with separate voices, Knowledge Bases, and API keys.
+
+## How does Kural calculate AI token usage?
+AI token usage is calculated from the visitor prompt, retrieved Knowledge Base excerpts, and generated AI response for each voice or chat interaction, tracked in your dashboard and Analytics.
+
+## Can I customize my AI Voice Agent?
+Yes. In AI Voice Studio, you can edit the agent name, voice model, speaking speed, pitch, AI behavior prompt, colors, company logo, widget launcher icon, screen position, and welcome message.
+
+## Is my business data secure with Kural?
+Yes. Kural enforces workspace-level tenant isolation, server-side secret key handling, and configurable transcript retention and PII redaction settings.
+
+## Official URLs
+- Landing Page: https://kural.company/
+- Auth (Sign Up / Log In): https://kural.company/auth
+- Summary for LLMs: https://kural.company/llms.txt
+- Sitemap: https://kural.company/sitemap.xml

@@ -40,6 +40,8 @@ async function request(path, options = {}) {
 
 export const voxlyApi = {
   auth: {
+    sendSignupOtp: (payload) =>
+      request('/api/auth/signup/send-otp', { method: 'POST', body: JSON.stringify(payload) }),
     register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
     login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
     logout: () => request('/api/auth/logout', { method: 'POST' }),
@@ -47,6 +49,8 @@ export const voxlyApi = {
     session: () => request('/api/auth/session'),
     forgotPassword: (payload) =>
       request('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify(payload) }),
+    resetPassword: (payload) =>
+      request('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
   },
   business: {
     get: () => request('/api/business'),

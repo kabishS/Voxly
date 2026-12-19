@@ -3,13 +3,13 @@ import { useLocation } from 'react-router-dom';
 
 const SITE_ORIGIN = 'https://kural.company';
 const DEFAULT_KEYWORDS =
-  'Kural, Kural AI, Kural Voice, Kural Voice Agent, voice agent, voice agent provider, AI voice agent, chatbot provider, chat bot provider, AI customer support, website voice widget';
+  'Kural, kural company, kural.company, Kural AI, Kural Voice, Kural Voice Agent, free voice agent, free AI voice agent, free chatbot, free chat bot, free AI chatbot, voice agent, voice agent provider, AI voice agent, Tamil AI voice agent, Tamil website chatbot, no-code AI voice agent, PDF to AI chatbot, AI voice agent for business, 24/7 AI customer support, chatbot provider, chat bot provider, AI customer support, website voice widget';
 
 const ROUTE_SEO = {
   '/': {
     title: 'Kural — AI Voice Agent & Chatbot Provider | Kural Voice Support',
     description:
-      'Kural is an AI voice agent and chatbot provider for websites. Upload PDFs, CSVs, Excel sheets, or URLs to deploy a live Kural Voice Agent in one line of code.',
+      'Kural (kural.company) is a free AI voice agent and free chatbot provider for business, plus a Tamil website chatbot. Turn any PDF to AI chatbot or upload CSVs, Excel sheets, and URLs for 24/7 AI customer support.',
     keywords: DEFAULT_KEYWORDS,
     robots: 'index, follow',
   },
@@ -98,8 +98,10 @@ export function RouteSeo() {
     upsertMeta('property', 'og:title', meta.title);
     upsertMeta('property', 'og:description', meta.description);
     upsertMeta('property', 'og:url', canonicalUrl);
+    upsertMeta('property', 'og:image', `${SITE_ORIGIN}/kural-og.png`);
     upsertMeta('name', 'twitter:title', meta.title);
     upsertMeta('name', 'twitter:description', meta.description);
+    upsertMeta('name', 'twitter:image', `${SITE_ORIGIN}/kural-og.png`);
   }, [pathname]);
 
   return null;

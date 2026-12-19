@@ -16,6 +16,7 @@ const COLLECTIONS = [
   'pricingRates',
   'inquiries',
   'passwordResets',
+  'emailOtps',
   'systemSettings',
   'superAdmins',
 ];
@@ -56,6 +57,7 @@ class MongoStore {
       record?.businessId ||
       record?.usageId ||
       record?.resetId ||
+      record?.otpId ||
       record?.paymentId ||
       record?.planId ||
       record?.orderId ||

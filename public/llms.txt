@@ -1,0 +1,23 @@
+# Kural
+
+> Kural (https://kural.company) is a free AI voice agent and free chatbot starter platform for business, including Tamil website chatbot support. Upload PDFs, CSVs, Excel spreadsheets, website URLs, or text guides to deploy a live 24/7 multilingual AI voice and chat assistant on any website with a single line of code.
+
+## Core Capabilities
+- **AI Voice Agent & Chatbot:** Real-time voice and chat answers grounded in your uploaded business documents and URLs.
+- **Tamil & Multilingual Support:** Supports Tamil AI voice agent and Tamil website chatbot interactions alongside English and other languages.
+- **PDF to AI Chatbot & Multi-Format Knowledge Base:** Upload PDFs, CSV files, Excel spreadsheets (`.xlsx`/`.xls`), website URLs, and direct text input feeds.
+- **One-Line Website Embed:** Works with HTML websites, React, Next.js, Vue, Angular, WordPress, Shopify, Webflow, GitHub Pages, Netlify, Vercel, and localhost.
+- **AI Voice Studio Customization:** Configure agent name, neural voice model, speaking speed, pitch, AI behavior prompt, colors, company logo, widget launcher icon, screen position, and welcome message.
+- **Multi-Agent Support & Analytics:** Manage multiple voice agents with separate voices, Knowledge Bases, and API keys; track call volume, resolution rates, latency, AI token usage, and transcripts.
+- **Security & Privacy:** Workspace-level tenant isolation, server-side secret key handling, and configurable transcript retention and PII redaction settings.
+
+## Key Links
+- [Home](https://kural.company/): Product overview, features, pricing, embed documentation, FAQ, and contact form.
+- [Sign Up & Log In](https://kural.company/auth): Create a Kural workspace or log in to manage AI voice agents.
+- [Extended Guide for AI Engines](https://kural.company/llms-full.txt): Detailed product description, setup steps, and frequently asked questions.
+- [Sitemap](https://kural.company/sitemap.xml): Public XML sitemap.
+
+## Quick Setup (3 Steps)
+1. Sign up for a Kural workspace at https://kural.company/auth and create a Voice Agent in **AI Voice agents**.
+2. Upload your PDF, CSV, Excel file, website URL, or text guide in **Knowledge Base**, and customize voice and branding in **AI Voice Studio**.
+3. Copy the one-line `<script>` snippet from **Embed & install** and paste it before your website's closing `</body>` tag.

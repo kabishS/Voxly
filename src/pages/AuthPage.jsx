@@ -21,17 +21,43 @@ export default function AuthPage() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
+  // Sign-up Email OTP state
+  const [signupStep, setSignupStep] = useState('details'); // 'details' | 'otp'
+  const [signupOtp, setSignupOtp] = useState('');
+  const [signupCooldown, setSignupCooldown] = useState(0);
+
+  // Forgot password Email OTP state
   const [resetOpen, setResetOpen] = useState(false);
+  const [resetStep, setResetStep] = useState('email'); // 'email' | 'otp'
   const [resetEmail, setResetEmail] = useState('');
+  const [resetOtp, setResetOtp] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [resetCooldown, setResetCooldown] = useState(0);
+  const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState('');
 
   useEffect(() => {
     const paramMode = searchParams.get('mode');
     if (paramMode === 'signin' || paramMode === 'signup') {
       setMode(paramMode);
+      setSignupStep('details');
+      setSignupOtp('');
       setErrors({});
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    if (signupCooldown <= 0) return undefined;
+    const t = setTimeout(() => setSignupCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [signupCooldown]);
+
+  useEffect(() => {
+    if (resetCooldown <= 0) return undefined;
+    const t = setTimeout(() => setResetCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [resetCooldown]);
 
   const isSignup = mode === 'signup';
 
@@ -50,53 +76,155 @@ export default function AuthPage() {
     return Object.keys(nextErrors).length === 0;
   };
 
+  const handleSendSignupOtp = async () => {
+    setSubmitting(true);
+    setErrors({});
+    try {
+      const res = await voxlyApi.auth.sendSignupOtp({
+        companyName: companyName.trim(),
+        email: email.trim(),
+        password,
+      });
+      if (res?.otpRequired === false) {
+        // Local dev fallback when RESEND_API_KEY is not configured
+        await authenticateUser({
+          mode: 'signup',
+          email: email.trim(),
+          password,
+          companyName: companyName.trim(),
+        });
+        const requestedPlan = String(searchParams.get('plan') || '').toLowerCase();
+        navigate(requestedPlan && requestedPlan !== 'free' ? `/billing?upgrade=${encodeURIComponent(requestedPlan)}` : '/dashboard');
+        return;
+      }
+      setSignupStep('otp');
+      setSignupOtp('');
+      setSignupCooldown(Number(res?.resendAfterSeconds || 60));
+      showToast(res?.message || `Verification code sent to ${email.trim()}`);
+    } catch (err) {
+      setErrors({ form: err.message || 'Could not send verification code. Please try again.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!isSignup) {
+      if (!validate()) return;
+      setSubmitting(true);
+      try {
+        await authenticateUser({ mode: 'signin', email: email.trim(), password });
+        navigate('/dashboard');
+      } catch (err) {
+        setErrors({ form: err.message || 'Authentication failed. Please try again.' });
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (signupStep === 'details') {
+      if (!validate()) return;
+      if (isApiConfigured()) {
+        await handleSendSignupOtp();
+        return;
+      }
+    }
+
+    if (isApiConfigured() && !/^\d{6}$/.test(signupOtp.trim())) {
+      setErrors({ otp: 'Enter the 6-digit verification code sent to your email.' });
+      return;
+    }
 
     setSubmitting(true);
     try {
       await authenticateUser({
-        mode,
+        mode: 'signup',
         email: email.trim(),
         password,
-        companyName: isSignup ? companyName.trim() : undefined,
+        companyName: companyName.trim(),
+        otp: signupOtp.trim() || undefined,
       });
-      const requestedPlan = isSignup ? String(searchParams.get('plan') || '').toLowerCase() : '';
+      const requestedPlan = String(searchParams.get('plan') || '').toLowerCase();
       if (requestedPlan && requestedPlan !== 'free') {
         navigate(`/billing?upgrade=${encodeURIComponent(requestedPlan)}`);
       } else {
         navigate('/dashboard');
       }
     } catch (err) {
-      setErrors({ form: err.message || 'Authentication failed. Please try again.' });
+      setErrors({ form: err.message || 'Verification failed. Please try again.' });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handlePasswordReset = async (e) => {
-    e.preventDefault();
+  const closeResetModal = () => {
+    setResetOpen(false);
+    setResetStep('email');
+    setResetOtp('');
+    setResetNewPassword('');
+    setResetError('');
+  };
+
+  const handleSendResetOtp = async () => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail.trim())) {
       setResetError('Enter a valid work email address.');
       return;
     }
     setResetError('');
-    if (isApiConfigured()) {
-      try {
+    setResetBusy(true);
+    try {
+      if (isApiConfigured()) {
         const res = await voxlyApi.auth.forgotPassword({ email: resetEmail.trim() });
-        setResetOpen(false);
-        showToast(res?.message || `Password reset link sent to ${resetEmail.trim()}`);
-        setResetEmail('');
-        return;
-      } catch (err) {
-        setResetError(err.message || 'Failed to request password reset.');
-        return;
+        setResetStep('otp');
+        setResetOtp('');
+        setResetCooldown(Number(res?.resendAfterSeconds || 60));
+        showToast(res?.message || `Password reset code sent to ${resetEmail.trim()}`);
+      } else {
+        closeResetModal();
+        showToast(`Password reset code sent to ${resetEmail.trim()}`);
       }
+    } catch (err) {
+      setResetError(err.message || 'Failed to send password reset code.');
+    } finally {
+      setResetBusy(false);
     }
-    setResetOpen(false);
-    showToast(`Password reset link sent to ${resetEmail.trim()}`);
-    setResetEmail('');
+  };
+
+  const handlePasswordReset = async (e) => {
+    e.preventDefault();
+    if (resetStep === 'email') {
+      await handleSendResetOtp();
+      return;
+    }
+    if (!/^\d{6}$/.test(resetOtp.trim())) {
+      setResetError('Enter the 6-digit reset code sent to your email.');
+      return;
+    }
+    if (resetNewPassword.length < 8) {
+      setResetError('New password must be at least 8 characters.');
+      return;
+    }
+    setResetError('');
+    setResetBusy(true);
+    try {
+      const res = await voxlyApi.auth.resetPassword({
+        email: resetEmail.trim(),
+        otp: resetOtp.trim(),
+        newPassword: resetNewPassword,
+      });
+      const updatedEmail = resetEmail.trim();
+      closeResetModal();
+      setMode('signin');
+      setEmail(updatedEmail);
+      setPassword('');
+      showToast(res?.message || 'Password updated. You can now sign in.');
+    } catch (err) {
+      setResetError(err.message || 'Failed to reset password.');
+    } finally {
+      setResetBusy(false);
+    }
   };
 
   return (
@@ -167,6 +295,8 @@ export default function AuthPage() {
               className={`segmented-tab ${isSignup ? 'is-active' : ''}`}
               onClick={() => {
                 setMode('signup');
+                setSignupStep('details');
+                setSignupOtp('');
                 setErrors({});
               }}
             >
@@ -179,6 +309,8 @@ export default function AuthPage() {
               className={`segmented-tab ${!isSignup ? 'is-active' : ''}`}
               onClick={() => {
                 setMode('signin');
+                setSignupStep('details');
+                setSignupOtp('');
                 setErrors({});
               }}
             >
@@ -188,17 +320,76 @@ export default function AuthPage() {
 
           <header className="stack-xs">
             <h2 className="text-headline-md" style={{ color: 'var(--color-on-surface)' }}>
-              {isSignup ? 'Create your workspace' : 'Welcome back'}
+              {isSignup
+                ? signupStep === 'otp'
+                  ? 'Verify your email'
+                  : 'Create your workspace'
+                : 'Welcome back'}
             </h2>
             <p className="text-body-md muted-text">
               {isSignup
-                ? 'Start your 14-day free trial. No credit card required.'
+                ? signupStep === 'otp'
+                  ? `Enter the 6-digit verification code we sent to ${email.trim()}.`
+                  : 'Start your free workspace. We will verify your email with a 6-digit code.'
                 : 'Sign in to manage your AI voice agents and PDFs.'}
             </p>
           </header>
 
           {/* Auth Form */}
           <form className="stack-md" onSubmit={handleSubmit} noValidate>
+            {isSignup && signupStep === 'otp' ? (
+              <>
+                <div className="field-group">
+                  <label htmlFor="signup-otp" className="field-label">
+                    6-digit verification code
+                  </label>
+                  <input
+                    id="signup-otp"
+                    name="otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    placeholder="000000"
+                    className={`field-input ${errors.otp ? 'field-input--error' : ''}`}
+                    style={{
+                      textAlign: 'center',
+                      fontSize: 24,
+                      fontWeight: 700,
+                      letterSpacing: '0.32em',
+                    }}
+                    value={signupOtp}
+                    onChange={(e) => setSignupOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  />
+                  {errors.otp && <span className="field-error">{errors.otp}</span>}
+                </div>
+
+                <div className="flex-between">
+                  <button
+                    type="button"
+                    className="text-label-md muted-text"
+                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                    onClick={() => {
+                      setSignupStep('details');
+                      setSignupOtp('');
+                      setErrors({});
+                    }}
+                  >
+                    ← Change email
+                  </button>
+                  <button
+                    type="button"
+                    className="text-label-md primary-text"
+                    style={{ background: 'none', border: 'none', padding: 0, cursor: signupCooldown > 0 ? 'default' : 'pointer', opacity: signupCooldown > 0 ? 0.6 : 1 }}
+                    disabled={signupCooldown > 0 || submitting}
+                    onClick={handleSendSignupOtp}
+                  >
+                    {signupCooldown > 0 ? `Resend in ${signupCooldown}s` : 'Resend code'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
             {isSignup && (
               <div className="field-group">
                 <label htmlFor="company-name" className="field-label">
@@ -245,7 +436,14 @@ export default function AuthPage() {
                     type="button"
                     className="text-label-md primary-text"
                     style={{ background: 'none', border: 'none', padding: 0 }}
-                    onClick={() => setResetOpen(true)}
+                    onClick={() => {
+                      setResetEmail(email.trim());
+                      setResetStep('email');
+                      setResetOtp('');
+                      setResetNewPassword('');
+                      setResetError('');
+                      setResetOpen(true);
+                    }}
                   >
                     Forgot password?
                   </button>
@@ -285,6 +483,8 @@ export default function AuthPage() {
               </div>
               {errors.password && <span className="field-error">{errors.password}</span>}
             </div>
+              </>
+            )}
 
             {errors.form && (
               <div className="badge badge--error" style={{ padding: '10px 12px', width: '100%' }}>
@@ -294,9 +494,13 @@ export default function AuthPage() {
 
             <Button type="submit" variant="primary" size="lg" fullWidth disabled={submitting}>
               {submitting
-                ? 'Preparing workspace...'
+                ? isSignup && signupStep === 'details'
+                  ? 'Sending code...'
+                  : 'Verifying...'
                 : isSignup
-                  ? 'Create Kural workspace'
+                  ? signupStep === 'otp'
+                    ? 'Verify & create workspace'
+                    : 'Send verification code'
                   : 'Sign in to workspace'}
             </Button>
           </form>
@@ -309,26 +513,122 @@ export default function AuthPage() {
 
       <Modal
         open={resetOpen}
-        onClose={() => setResetOpen(false)}
+        onClose={closeResetModal}
         title="Reset password"
-        subtitle="We'll email instructions to regain access to your workspace."
+        subtitle={
+          resetStep === 'otp'
+            ? `Enter the 6-digit code sent to ${resetEmail.trim()} and choose a new password.`
+            : "We'll email a 6-digit verification code to reset your password."
+        }
       >
         <form className="stack-md" onSubmit={handlePasswordReset} noValidate>
-          <div className="field-group">
-            <label htmlFor="reset-email" className="field-label">Work email</label>
-            <input
-              id="reset-email"
-              type="email"
-              className="field-input"
-              placeholder="you@company.com"
-              value={resetEmail}
-              onChange={(e) => setResetEmail(e.target.value)}
-            />
-            {resetError && <span className="field-error">{resetError}</span>}
-          </div>
+          {resetStep === 'email' ? (
+            <div className="field-group">
+              <label htmlFor="reset-email" className="field-label">Work email</label>
+              <input
+                id="reset-email"
+                type="email"
+                className="field-input"
+                placeholder="you@company.com"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+              />
+            </div>
+          ) : (
+            <>
+              <div className="field-group">
+                <label htmlFor="reset-otp" className="field-label">6-digit reset code</label>
+                <input
+                  id="reset-otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="000000"
+                  className="field-input"
+                  style={{
+                    textAlign: 'center',
+                    fontSize: 22,
+                    fontWeight: 700,
+                    letterSpacing: '0.28em',
+                  }}
+                  value={resetOtp}
+                  onChange={(e) => setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                />
+              </div>
+
+              <div className="field-group">
+                <label htmlFor="reset-new-password" className="field-label">New password</label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    id="reset-new-password"
+                    type={showResetPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="At least 8 characters"
+                    className="field-input"
+                    style={{ paddingRight: 40 }}
+                    value={resetNewPassword}
+                    onChange={(e) => setResetNewPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowResetPassword((prev) => !prev)}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      right: 0,
+                      padding: '0 12px',
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--color-on-surface-variant)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                    }}
+                  >
+                    {showResetPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-between">
+                <button
+                  type="button"
+                  className="text-label-md muted-text"
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
+                  onClick={() => {
+                    setResetStep('email');
+                    setResetOtp('');
+                    setResetError('');
+                  }}
+                >
+                  ← Change email
+                </button>
+                <button
+                  type="button"
+                  className="text-label-md primary-text"
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: resetCooldown > 0 ? 'default' : 'pointer', opacity: resetCooldown > 0 ? 0.6 : 1 }}
+                  disabled={resetCooldown > 0 || resetBusy}
+                  onClick={handleSendResetOtp}
+                >
+                  {resetCooldown > 0 ? `Resend in ${resetCooldown}s` : 'Resend code'}
+                </button>
+              </div>
+            </>
+          )}
+
+          {resetError && <span className="field-error">{resetError}</span>}
+
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <Button variant="secondary" onClick={() => setResetOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary">Send reset link</Button>
+            <Button variant="secondary" onClick={closeResetModal}>Cancel</Button>
+            <Button type="submit" variant="primary" disabled={resetBusy}>
+              {resetBusy
+                ? 'Please wait...'
+                : resetStep === 'otp'
+                  ? 'Reset password'
+                  : 'Send reset code'}
+            </Button>
           </div>
         </form>
       </Modal>

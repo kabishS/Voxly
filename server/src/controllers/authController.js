@@ -15,6 +15,8 @@ import {
   verifyPassword,
 } from '../services/authService.js';
 import { assertBusinessActive } from '../services/superAdminService.js';
+import { isResendConfigured, sendOtpEmail } from '../services/emailService.js';
+import { issueOtp, verifyAndConsumeOtp } from '../services/otpService.js';
 import {
   buildProviderAuthorizeUrl,
   clearOAuthStateCookie,
@@ -35,12 +37,58 @@ import {
   validateRegisterBody,
 } from '../validators/schemas.js';
 
+export async function sendSignupOtp(req, res) {
+  const { companyName, email } = validateRegisterBody(req.body);
+
+  const existing = await localStore.findOne('users', (u) => u.email === email);
+  if (existing) {
+    throw new AppError(409, 'An account with this work email already exists.', 'EMAIL_EXISTS');
+  }
+
+  if (!isResendConfigured()) {
+    if (env.isProd) {
+      throw new AppError(
+        503,
+        'Email verification service is not configured yet. Please contact support.',
+        'EMAIL_SERVICE_UNAVAILABLE'
+      );
+    }
+    return res.status(200).json({
+      ok: true,
+      otpRequired: false,
+      email,
+      companyName,
+      message: 'Local dev mode: Resend is not configured, skipping email OTP.',
+    });
+  }
+
+  const { code, ttlMinutes, resendAfterSeconds } = await issueOtp({
+    email,
+    purpose: 'signup',
+  });
+  await sendOtpEmail({ to: email, code, purpose: 'signup', ttlMinutes });
+
+  return res.status(200).json({
+    ok: true,
+    otpRequired: true,
+    email,
+    expiresInMinutes: ttlMinutes,
+    resendAfterSeconds,
+    message: `Verification code sent to ${email}.`,
+  });
+}
+
 export async function register(req, res) {
   const { companyName, email, password, name } = validateRegisterBody(req.body);
 
   const existing = await localStore.findOne('users', (u) => u.email === email);
   if (existing) {
     throw new AppError(409, 'An account with this work email already exists.', 'EMAIL_EXISTS');
+  }
+
+  const suppliedOtp = req.body?.otp;
+  if (isResendConfigured() || suppliedOtp !== undefined) {
+    await verifyAndConsumeOtp({ email, purpose: 'signup', code: suppliedOtp });
   }
 
   const now = new Date().toISOString();
@@ -149,20 +197,56 @@ export async function forgotPassword(req, res) {
   const email = assertValidEmail(req.body?.email, 'work email');
   const user = await localStore.findOne('users', (u) => u.email === email);
 
-  if (user) {
-    await localStore.insert('passwordResets', {
-      resetId: `rst_${crypto.randomBytes(6).toString('hex')}`,
-      userId: user.userId,
-      email,
-      tokenHash: crypto.createHash('sha256').update(crypto.randomBytes(24)).digest('hex'),
-      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      createdAt: new Date().toISOString(),
-    });
+  if (!isResendConfigured() && env.isProd) {
+    throw new AppError(
+      503,
+      'Email verification service is not configured yet. Please contact support.',
+      'EMAIL_SERVICE_UNAVAILABLE'
+    );
+  }
+
+  if (user && isResendConfigured()) {
+    const { code, ttlMinutes } = await issueOtp({ email, purpose: 'reset' });
+    await sendOtpEmail({ to: email, code, purpose: 'reset', ttlMinutes });
   }
 
   res.status(200).json({
     ok: true,
-    message: `If an account exists for ${email}, password reset instructions have been issued.`,
+    otpRequired: isResendConfigured(),
+    expiresInMinutes: env.otpTtlMinutes,
+    resendAfterSeconds: 60,
+    message: `If an account exists for ${email}, a 6-digit password reset code has been sent.`,
+  });
+}
+
+export async function resetPassword(req, res) {
+  const email = assertValidEmail(req.body?.email, 'work email');
+  const otp = String(req.body?.otp || '').trim();
+  const newPassword = String(req.body?.newPassword || '');
+
+  if (newPassword.length < 8) {
+    throw new AppError(400, 'New password must be at least 8 characters.', 'WEAK_PASSWORD');
+  }
+
+  await verifyAndConsumeOtp({ email, purpose: 'reset', code: otp });
+
+  const user = await localStore.findOne('users', (u) => u.email === email);
+  if (!user) {
+    throw new AppError(404, 'No account found for this email address.', 'USER_NOT_FOUND');
+  }
+
+  await localStore.updateOne(
+    'users',
+    (u) => u.userId === user.userId,
+    {
+      passwordHash: hashPassword(newPassword),
+      updatedAt: new Date().toISOString(),
+    }
+  );
+
+  res.status(200).json({
+    ok: true,
+    message: 'Password updated successfully. You can now sign in with your new password.',
   });
 }
 

@@ -90,4 +90,7 @@ export const env = {
   githubRedirectUri:
     process.env.GITHUB_REDIRECT_URI || `${RESOLVED_PUBLIC_BASE_URL}/api/auth/oauth/github/callback`,
   maxPdfSizeBytes: Number(process.env.MAX_PDF_SIZE_MB || 25) * 1024 * 1024,
+  resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
+  resendFromEmail: (process.env.RESEND_FROM_EMAIL || 'Kural <noreply@kural.company>').trim(),
+  otpTtlMinutes: Math.max(1, Math.min(30, Number(process.env.OTP_TTL_MINUTES || 10))),
 };
